@@ -89,6 +89,7 @@ DATABASES = {
         "PORT": os.getenv("DB_PORT"),
         "OPTIONS":{
             "charset":"utf8mb4",
+            "init_command":"SET sql_mode='STRICT_TRANS_TABLES'"
         },
     }
 }
@@ -142,3 +143,11 @@ MAILERS = {
 
 AUTH_USER_MODEL = 'accounts.User'
 
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES":[
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES":[
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+}

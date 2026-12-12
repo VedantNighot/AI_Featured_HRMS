@@ -16,7 +16,19 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
+from accounts.views import user_profile
+from companies.views import company_list
+
+from rest_framework_simplejwt.views import (
+    TokenObtainPairView,
+    TokenRefreshView,
+)
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+
+    path('api/v1/auth/login/',TokenObtainPairView.as_view()),
+    path('api/v1/auth/refresh/',TokenRefreshView.as_view()),
+    path('api/v1/auth/profile/',user_profile),
+    path('api/v1/companies/',company_list),
 ]
