@@ -25,20 +25,23 @@ class CompanyMembership(models.Model):
         on_delete=models.CASCADE,
         related_name="memberships"
     )
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name = "memberships"
+        related_name="memberships"
     )
+
     is_active = models.BooleanField(default=True)
     joined_at = models.DateTimeField(auto_now_add=True)
 
-class Meta:
-    constrains = [
-        models.UniqueConstraint(
-            fields=["company","user"],
-            name="unique_company_membership"
-        )
-    ]
-def __str__(self):
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "user"],
+                name="unique_company_membership"
+            )
+        ]
+
+    def __str__(self):
         return f"{self.user.username} - {self.company.name}"

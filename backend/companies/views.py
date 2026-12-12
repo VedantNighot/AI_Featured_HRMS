@@ -1,7 +1,7 @@
 from django.shortcuts import render
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
-from .models import Company
+from .models import Company, CompanyMembership
 from .serializers import CompanySerializer, CompanyMembershipSerializer
 
 from rest_framework.decorators import permission_classes
@@ -115,5 +115,39 @@ def membership_create(request):
         )
     return Response(
         serializer.errors,
-        status=status.HTTP_400_BAD_Request
+        status=status.HTTP_400_BAD_REQUEST
+    )
+
+@api_view(["GET"])
+@permission_classes([IsPlatformAdmin])
+def membership_list(request):
+    membership = CompanyMembership.objects.all()
+
+    serializer = CompanyMembershipSerializer(
+        membership,
+        many=True
+    )
+
+    return Response(serializer.data)
+
+@api_view(["PATCH"])
+@permission_classes([IsPlatformAdmin])
+def membership_update_status(request, membership_id):
+    membership = get_object_or_404(
+        CompanyMembership,
+        id=membership_id
+    )
+    serializer = CompanyMembershipSerializer(
+        membership,
+        data={"is_active":request.data.get("is_active")},
+        partial=True
+    )
+
+    if serializer.is_valid():
+        serializer.save()
+        return Response(serializer.data)
+
+    return Response(
+        serializer.errors,
+        status=status.HTTP_400_BAD_REQUEST
     )

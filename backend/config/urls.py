@@ -24,6 +24,10 @@ from companies.views import (
     company_update,
     company_deactivate,
     company_activate,
+    membership_create,
+    membership_list,
+    membership_update_status,
+
 
 )
 
@@ -44,4 +48,7 @@ urlpatterns = [
     path('api/v1/companies/<uuid:company_id>/update/', company_update),
     path('api/v1/companies/<uuid:company_id>/deactivate/',company_deactivate),
     path('api/v1/companies/<uuid:company_id>/activate/',company_activate),
+    path('api/v1/companies/memberships/create/', membership_create),
+    path('api/v1/companies/memberships/',membership_list),
+    path('api/v1/companies/memberships/<int:membership_id>/status/',membership_update_status),
 ]
