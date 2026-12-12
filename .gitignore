@@ -1,0 +1,30 @@
+#python
+__pycache__/
+*.pyc
+venv/
+.venv
+env/
+
+#Environment variables
+.env
+.env.*
+!.env.example
+
+#Django
+db.sqlite3
+media/
+staticfiles/
+*.log
+
+# React
+node_module/
+dist/
+build/
+
+#IDE
+.vscode/
+.idea/
+
+#AI
+chroma_db/
+vector_store/
