@@ -2,7 +2,13 @@ from django.shortcuts import render
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from .models import Company
-from .serializers import CompanySerializer
+from .serializers import CompanySerializer, CompanyMembershipSerializer
+
+from rest_framework.decorators import permission_classes
+from rest_framework import status
+from .permissions import IsPlatformAdmin
+from django.shortcuts import get_object_or_404
+
 
 @api_view(["GET"])
 def company_list(request):
@@ -16,4 +22,98 @@ def company_list(request):
         )
     serializer = CompanySerializer(companies,many=True)
     return Response(serializer.data)
-# Create your views here.
+
+@api_view(["POST"])
+@permission_classes([IsPlatformAdmin])
+def company_create(request):
+    serializer = CompanySerializer(data=request.data)
+
+    if serializer.is_valid():
+        serializer.save()
+        return Response(
+            serializer.data,
+            status=status.HTTP_201_CREATED
+        )
+    return Response(
+        serializer.errors,
+        status=status.HTTP_400_BAD_REQUEST
+    )
+@api_view(["GET"])
+def company_detail(request,company_id):
+    if request.user.is_superuser:
+        companies = Company.objects.all()
+    else:
+        companies = Company.objects.filter(
+            memberships__user=request.user,
+            memberships__is_active=True,
+            is_active=True
+        )
+    company=get_object_or_404(companies, id=company_id)
+    serializer = CompanySerializer(company)
+
+    return Response(serializer.data)
+
+@api_view(["PUT","PATCH"])
+@permission_classes([IsPlatformAdmin])
+def company_update(request,company_id):
+    company = get_object_or_404(Company, id=company_id)
+
+    serializer=CompanySerializer(
+        company,
+        data=request.data,
+        partial=request.method == "PATCH"
+    )
+
+    if serializer.is_valid():
+        serializer.save()
+        return Response(
+            serializer.data, 
+            status=status.HTTP_200_OK
+        )
+    return Response(
+        serializer.errors,
+        status=status.HTTP_400_BAD_REQUEST
+    )
+
+@api_view(["PATCH"])
+@permission_classes([IsPlatformAdmin])
+def company_deactivate(request, company_id):
+    company = get_object_or_404(Company,id=company_id)
+
+    company.is_active = False
+    company.save(update_fields=["is_active","updated_at"])
+
+    return Response(
+        {"message":"Company deactivated successfully"},
+        status=status.HTTP_200_OK
+    )
+
+@api_view(["PATCH"])
+@permission_classes([IsPlatformAdmin])
+def company_activate(request, company_id):
+    company = get_object_or_404(Company, id=company_id)
+    
+    company.is_active = True
+    company.save(update_fields=["is_active","updated_at"])
+
+    return Response(
+        {"message":"Company activate successfully. "},
+        status=status.HTTP_200_OK
+    )
+
+# 
+@api_view(["POST"])
+@permission_classes([IsPlatformAdmin])
+def membership_create(request):
+    serializer = CompanyMembershipSerializer(data=request.data)
+
+    if serializer.is_valid():
+        serializer.save()
+        return Response(
+            serializer.data,
+            status=status.HTTP_201_CREATED
+        )
+    return Response(
+        serializer.errors,
+        status=status.HTTP_400_BAD_Request
+    )

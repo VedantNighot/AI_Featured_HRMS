@@ -17,7 +17,15 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path
 from accounts.views import user_profile
-from companies.views import company_list
+from companies.views import (
+    company_list, 
+    company_create,
+    company_detail,
+    company_update,
+    company_deactivate,
+    company_activate,
+
+)
 
 from rest_framework_simplejwt.views import (
     TokenObtainPairView,
@@ -31,4 +39,9 @@ urlpatterns = [
     path('api/v1/auth/refresh/',TokenRefreshView.as_view()),
     path('api/v1/auth/profile/',user_profile),
     path('api/v1/companies/',company_list),
+    path('api/v1/companies/create/',company_create), 
+    path('api/v1/companies/<uuid:company_id>/',company_detail),
+    path('api/v1/companies/<uuid:company_id>/update/', company_update),
+    path('api/v1/companies/<uuid:company_id>/deactivate/',company_deactivate),
+    path('api/v1/companies/<uuid:company_id>/activate/',company_activate),
 ]
