@@ -1,16 +1,35 @@
-function App() {
-  
-  return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950">
-      <h1 className="text-5xl font-bold text-blue-500">
-        PeopleOS AI
-      </h1>
+import { Routes, Route, Navigate } from "react-router-dom";
+import Login from "./pages/auth/Login";
+import ProtectedRoute from "./routes/ProtectedRoute";
 
-      <p className="mt-4 text-lg text-gray-400">
-        AI-Powered Human Resource Management System
-      </p>
-    </div>
-  )
+function App() {
+    return (
+        <Routes>
+            <Route path="/" element={<Navigate to="/login" replace />} />
+
+            {/* Public Routes */}
+            <Route path="/login" element={<Login />} />
+
+            {/* Super Admin Routes */}
+            <Route element={<ProtectedRoute adminOnly={true} />}>
+                <Route
+                    path="/admin/dashboard"
+                    element={<h1>Super Admin Dashboard</h1>}
+                />
+            </Route>
+
+            {/* Company Routes */}
+            <Route element={<ProtectedRoute />}>
+                <Route
+                    path="/company/dashboard"
+                    element={<h1>Company Dashboard</h1>}
+                />
+            </Route>
+
+            {/* Unknown Routes */}
+            <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+    );
 }
 
-export default App
+export default App;
