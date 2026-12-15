@@ -1,6 +1,8 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import Login from "./pages/auth/Login";
 import ProtectedRoute from "./routes/ProtectedRoute";
+import Dashboard from "./pages/admin/Dashboard";
+import AdminLayout from "./layouuts/AdminLayout";
 
 function App() {
     return (
@@ -11,11 +13,14 @@ function App() {
             <Route path="/login" element={<Login />} />
 
             {/* Super Admin Routes */}
-            <Route element={<ProtectedRoute adminOnly={true} />}>
-                <Route
-                    path="/admin/dashboard"
-                    element={<h1>Super Admin Dashboard</h1>}
-                />
+             <Route element={<ProtectedRoute adminOnly={true} />}>
+                <Route path="/admin" element={<AdminLayout />}>
+
+                    <Route index element={<Navigate to="dashboard" replace />} />
+
+                    <Route path="dashboard" element={<Dashboard />} />
+
+                </Route>
             </Route>
 
             {/* Company Routes */}
@@ -28,6 +33,7 @@ function App() {
 
             {/* Unknown Routes */}
             <Route path="*" element={<Navigate to="/login" replace />} />
+
         </Routes>
     );
 }

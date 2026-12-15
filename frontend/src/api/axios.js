@@ -22,4 +22,51 @@ api.interceptors.request.use(
     }
 );
 
+api.interceptors.response.use(
+    (response) => response,
+    async (error) => {
+        const originalRequest = error.config;
+
+        if(
+            error.response?.status === 401 && 
+            originalRequest && 
+            !originalRequest._retry &&
+            !originalRequest.url.includes("auth/login/") && 
+            !originalRequest.url.includes("auth/refresh/")
+        ){
+            originalRequest._retry = true;
+            const refresh = sessionStorage.getItem("refresh_token");
+            if(refresh){
+                try{
+                    const response = await axios.post(
+                        `${api.defaults.baseURL}auth/refresh/`,
+                        {refresh}
+                    );
+                    const newAccessToken = response.data.access;
+
+                    sessionStorage.setItem(
+                        "access_token",
+                        newAccessToken
+                    );
+
+                    originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+
+                    return api(originalRequest);
+                }catch (refreshError){
+                    sessionStorage.removeItem("access_token");
+                    sessionStorage.removeItem("refresh_token");
+
+                    window.location.replace("/login");
+                    return Promise.reject(refreshError);
+                }
+            }
+
+            sessionStorage.removeItem("access_token");
+            window.location.replace("/login");
+        }
+        return Promise.reject(error);
+    }
+);
+
 export default api;
+
