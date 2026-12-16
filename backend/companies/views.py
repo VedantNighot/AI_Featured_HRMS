@@ -1,13 +1,14 @@
 from django.shortcuts import render
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from .models import Company, CompanyMembership
 from .serializers import CompanySerializer, CompanyMembershipSerializer
 
-from rest_framework.decorators import permission_classes
 from rest_framework import status
 from .permissions import IsPlatformAdmin
 from django.shortcuts import get_object_or_404
+
+from django.contrib.auth import get_user_model
 
 
 @api_view(["GET"])
@@ -151,3 +152,29 @@ def membership_update_status(request, membership_id):
         serializer.errors,
         status=status.HTTP_400_BAD_REQUEST
     )
+@api_view(['GET'])
+@permission_classes([IsPlatformAdmin])
+def dashboard_stats(request):
+    User = get_user_model()
+
+    return Response({
+        "total_companies":Company.objects.count(),
+
+        "active_companies":Company.objects.filter(
+            is_active =True
+        ).count(),
+
+        "inactive_companies":Company.objects.filter(
+            is_active=False
+        ).count(),
+
+        "total_users":User.objects.count(),
+
+        "active_users":User.objects.filter(
+            is_active=True
+        ).count(),
+
+        "inactive_users":User.objects.filter(
+            is_active=False
+        ).count(),
+    })

@@ -3,6 +3,8 @@ import Login from "./pages/auth/Login";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import Dashboard from "./pages/admin/Dashboard";
 import AdminLayout from "./layouuts/AdminLayout";
+import Companies from "./pages/admin/Companies";
+
 
 function App() {
     return (
@@ -19,6 +21,7 @@ function App() {
                     <Route index element={<Navigate to="dashboard" replace />} />
 
                     <Route path="dashboard" element={<Dashboard />} />
+                    <Route path="companies" element={<Companies />} />
 
                 </Route>
             </Route>

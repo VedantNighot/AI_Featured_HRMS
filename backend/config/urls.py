@@ -18,7 +18,7 @@ from django.contrib import admin
 from django.urls import path
 from accounts.views import user_profile
 from companies.views import (
-    company_list, 
+    company_list,
     company_create,
     company_detail,
     company_update,
@@ -27,8 +27,7 @@ from companies.views import (
     membership_create,
     membership_list,
     membership_update_status,
-
-
+    dashboard_stats,
 )
 
 from rest_framework_simplejwt.views import (
@@ -51,4 +50,5 @@ urlpatterns = [
     path('api/v1/companies/memberships/create/', membership_create),
     path('api/v1/companies/memberships/',membership_list),
     path('api/v1/companies/memberships/<int:membership_id>/status/',membership_update_status),
+    path('api/v1/companies/dashboard/stats/', dashboard_stats),
 ]

@@ -23,13 +23,21 @@ import {
 import { useAuth } from "../../hooks/useAuth";
 import StatCard from "../../components/admin/StatCard";
 import { useState, useEffect } from "react";
-import { getCompanies } from "../../services/companyService";
+import { getCompanies, getDashboardStats } from "../../services/companyService";
 
 function Dashboard() {
     const { user } = useAuth();
     const [companies, setCompanies] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [stats, setStats] = useState({
+        total_companies: 0,
+        active_companies: 0,
+        inactive_companies: 0,
+        total_users: 0,
+        active_users: 0,
+        inactive_users: 0,
+    });
 
     useEffect(() => {
         const fetchCompanies = async () => {
@@ -46,6 +54,19 @@ function Dashboard() {
         fetchCompanies();
     }, []);
 
+    useEffect(() => {
+        const fetchDashboardStats = async () => {
+            try {
+                const data = await getDashboardStats();
+                setStats(data);
+            } catch (error) {
+                console.error("failed to fetch dashboard statistics", error);
+            }
+        };
+
+        fetchDashboardStats();
+    }, []);
+
     const totalCompanies = companies.length;
 
     const activeCompanies = companies.filter(
@@ -56,12 +77,12 @@ function Dashboard() {
     const statusData = [
         {
             name: "Active",
-            value: activeCompanies,
+            value: stats.active_companies,
             color: "#8B5CF6",
         },
         {
             name: "Inactive",
-            value: inactiveCompanies,
+            value: stats.inactive_companies,
             color: "#E5E7EB",
         },
     ];
@@ -126,21 +147,21 @@ function Dashboard() {
 
                 <StatCard
                     title="Total Companies"
-                    value={loading ? "..." : error ? "—" : totalCompanies}
+                    value={stats.total_companies}
                     icon={Building2}
                     description="Registered companies"
                 />
 
                 <StatCard
                     title="Active Companies"
-                    value={loading ? "..." : error ? "_" : activeCompanies}
+                    value={stats.active_companies}
                     icon={Activity}
                     description="Currently active companies"
                 />
 
                 <StatCard
                     title="Total Users"
-                    value="—"
+                    value={stats.total_users}
                     icon={Users}
                     description="Registered platform users"
                 />
@@ -200,23 +221,44 @@ function Dashboard() {
                                         vertical={false}
                                         stroke="#9CA3AF"
                                         strokeOpacity={0.2}
+                                        tick={{ fill: "#9CA3AF", fontSize: 12 }}
+                                        axisLine={false}
+                                        tickLine={false}
                                     />
 
                                     <XAxis
                                         dataKey="month"
+                                        tick={{ fill: "#9CA3AF", fontSize: 12 }}
                                         axisLine={false}
                                         tickLine={false}
-                                        fontSize={12}
                                     />
 
                                     <YAxis
-                                        allowDecimals={false}
+                                        tick={{ fill: "#9CA3AF", fontSize: 12 }}
                                         axisLine={false}
                                         tickLine={false}
-                                        fontSize={12}
                                     />
 
-                                    <Tooltip />
+                                    <Tooltip
+                                        contentStyle={{
+                                            backgroundColor: "#272433",
+                                            border: "1px solid #484254",
+                                            borderRadius: "12px",
+                                            color: "#FFFFFF",
+                                            padding: "12px",
+                                        }}
+                                        labelStyle={{
+                                            color: "#FFFFFF",
+                                            fontWeight: 600,
+                                        }}
+                                        itemStyle={{
+                                            color: "#C4B5FD",
+                                        }}
+                                        cursor={{
+                                            stroke: "#8B5CF6",
+                                            strokeDasharray: "4 4",
+                                        }}
+                                    />
 
                                     <Area
                                         type="monotone"
@@ -270,10 +312,43 @@ function Dashboard() {
                                             />
                                         ))}
                                     </Pie>
+                                    <text
+                                        x="50%"
+                                        y="43%"
+                                        textAnchor="middle"
+                                        dominantBaseline="middle"
+                                        className="fill-gray-900 dark:fill-white"
+                                        fontSize={28}
+                                        fontWeight={700}
+                                    >
+                                        {stats.total_companies}
+                                    </text>
 
-                                    <Tooltip />
-                                    <Legend />
+                                    <Tooltip
+                                        contentStyle={{
+                                            backgroundColor: "#272433",
+                                            border: "1px solid #484254",
+                                            borderRadius: "12px",
+                                            padding: "10px 14px",
+                                            boxShadow: "0 4px 12px rgba(0,0,0,0.2)",
+                                        }}
+                                        itemStyle={{
+                                            color: "#FFFFFF",
+                                            fontWeight: 500,
+                                        }}
+                                        labelStyle={{
+                                            color: "#FFFFFF",
+                                        }}
+                                    />
+                                    <Legend iconType="circle"
+                                        iconSize={9}
+                                        formatter={(value) => (
+                                            <span className="text-gray-600 dark:text-gray-300 text-sm">
+                                                {value}
+                                            </span>
+                                        )} />
                                 </PieChart>
+
                             </ResponsiveContainer>
                         )}
                     </div>
@@ -349,8 +424,8 @@ function Dashboard() {
                                             <td className="py-4">
                                                 <span
                                                     className={`rounded-full px-3 py-1 text-xs font-medium ${company.is_active
-                                                            ? "bg-emerald-100 text-emerald-700"
-                                                            : "bg-red-100 text-red-700"
+                                                        ? "bg-emerald-100 text-emerald-700"
+                                                        : "bg-red-100 text-red-700"
                                                         }`}
                                                 >
                                                     {company.is_active
