@@ -10,7 +10,7 @@ export const getDashboardStats = async () => {
     return response.data;
 }
 
-export const createCompany = async(companyData) => {
+export const createCompany = async (companyData) => {
     const response = await api.post(
         "companies/create/",
         companyData
@@ -19,3 +19,19 @@ export const createCompany = async(companyData) => {
     return response.data;
 };
 
+export const getCompanyById = async (companyId) => {
+    const response = await api.get(
+        `companies/${companyId}/`
+    );
+
+    return response.data;
+}
+
+export const updateCompany = async (companyId, companyData) => {
+    const response = await api.patch(
+        `companies/${companyId}/update/`,
+        companyData
+    );
+
+    return response.data;
+};

@@ -4,40 +4,56 @@ import ProtectedRoute from "./routes/ProtectedRoute";
 import Dashboard from "./pages/admin/Dashboard";
 import AdminLayout from "./layouuts/AdminLayout";
 import Companies from "./pages/admin/Companies";
-
+import { Toaster } from "react-hot-toast";
 
 function App() {
     return (
-        <Routes>
-            <Route path="/" element={<Navigate to="/login" replace />} />
+        <>
+            <Toaster 
+                position="top-right"
+                toastOptions={{
+                    duration:3500,
+                    style: {
+                        background: "#272433",
+                        color:"#ffffff",
+                        borderRadius: "12px",
+                        padding: "14px",
+                        font: "14px",
+                    },
+                }}
+            />
+            <Routes>
+                <Route path="/" element={<Navigate to="/login" replace />} />
 
-            {/* Public Routes */}
-            <Route path="/login" element={<Login />} />
+                {/* Public Routes */}
+                <Route path="/login" element={<Login />} />
 
-            {/* Super Admin Routes */}
-             <Route element={<ProtectedRoute adminOnly={true} />}>
-                <Route path="/admin" element={<AdminLayout />}>
+                {/* Super Admin Routes */}
+                <Route element={<ProtectedRoute adminOnly={true} />}>
+                    <Route path="/admin" element={<AdminLayout />}>
 
-                    <Route index element={<Navigate to="dashboard" replace />} />
+                        <Route index element={<Navigate to="dashboard" replace />} />
 
-                    <Route path="dashboard" element={<Dashboard />} />
-                    <Route path="companies" element={<Companies />} />
+                        <Route path="dashboard" element={<Dashboard />} />
+                        <Route path="companies" element={<Companies />} />
 
+                    </Route>
                 </Route>
-            </Route>
 
-            {/* Company Routes */}
-            <Route element={<ProtectedRoute />}>
-                <Route
-                    path="/company/dashboard"
-                    element={<h1>Company Dashboard</h1>}
-                />
-            </Route>
+                {/* Company Routes */}
+                <Route element={<ProtectedRoute />}>
+                    <Route
+                        path="/company/dashboard"
+                        element={<h1>Company Dashboard</h1>}
+                    />
+                </Route>
 
-            {/* Unknown Routes */}
-            <Route path="*" element={<Navigate to="/login" replace />} />
+                {/* Unknown Routes */}
+                <Route path="*" element={<Navigate to="/login" replace />} />
 
-        </Routes>
+            </Routes>
+        
+        </>
     );
 }
 

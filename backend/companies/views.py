@@ -9,7 +9,8 @@ from .permissions import IsPlatformAdmin
 from django.shortcuts import get_object_or_404
 
 from django.contrib.auth import get_user_model
-
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from rest_framework.decorators import parser_classes
 
 @api_view(["GET"])
 def company_list(request):
@@ -26,6 +27,7 @@ def company_list(request):
 
 @api_view(["POST"])
 @permission_classes([IsPlatformAdmin])
+@parser_classes([MultiPartParser, FormParser, JSONParser])
 def company_create(request):
     serializer = CompanySerializer(data=request.data)
 
@@ -54,9 +56,10 @@ def company_detail(request,company_id):
 
     return Response(serializer.data)
 
-@api_view(["PUT","PATCH"])
+@api_view(["PUT", "PATCH"])
 @permission_classes([IsPlatformAdmin])
-def company_update(request,company_id):
+@parser_classes([MultiPartParser, FormParser, JSONParser])
+def company_update(request, company_id):
     company = get_object_or_404(Company, id=company_id)
 
     serializer=CompanySerializer(

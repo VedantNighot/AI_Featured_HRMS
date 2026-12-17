@@ -30,10 +30,14 @@ from companies.views import (
     dashboard_stats,
 )
 
+from django.conf import settings
+from django.conf.urls.static import static
+
 from rest_framework_simplejwt.views import (
     TokenObtainPairView,
     TokenRefreshView,
 )
+
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -52,3 +56,9 @@ urlpatterns = [
     path('api/v1/companies/memberships/<int:membership_id>/status/',membership_update_status),
     path('api/v1/companies/dashboard/stats/', dashboard_stats),
 ]
+
+if settings.DEBUG:
+    urlpatterns += static(
+        settings.MEDIA_URL,
+        document_root=settings.MEDIA_ROOT
+    )

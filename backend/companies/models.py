@@ -8,6 +8,12 @@ class Company(models.Model):
         default=uuid.uuid4,
         editable=False
     )
+    logo = models.ImageField(
+        upload_to="companies/logos/",
+        null=True,
+        blank=True
+    )
+    
     name = models.CharField(max_length = 225)
     email = models.EmailField()
     phone = models.CharField(max_length = 15, blank=True)

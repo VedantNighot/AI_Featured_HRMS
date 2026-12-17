@@ -3,8 +3,15 @@ import StatCard from "../../components/admin/StatCard";
 import { useState, useEffect } from "react";
 import { getDashboardStats, getCompanies } from "../../services/companyService";
 import AddCompanyDrawer from "../../components/admin/AddCompanyDrawer";
+import ViewCompanyModal from "../../components/admin/ViewCompanyModal";
+import { getCompanyById } from "../../services/companyService";
+import toast from "react-hot-toast";
+import EditCompanyModal from "../../components/admin/EditCompanyModal";
 
 function Companies() {
+    const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+    const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+    const [selectedCompany, setSelectedCompany] = useState(null);
     const [stats, setStats] = useState({
         total_companies: 0,
         active_companies: 0,
@@ -101,6 +108,34 @@ function Companies() {
             setError("Failed to refresh companies.");
         }
     };
+    const handleViewCompany = async (companyId) => {
+        try {
+            const data = await getCompanyById(companyId);
+
+            setSelectedCompany(data);
+            setIsViewModalOpen(true);
+
+        } catch (err) {
+            toast.error("Failed to fetch company details.");
+        }
+    };
+    const handleEditCompany = async (companyId) => {
+        try {
+            const data = await getCompanyById(companyId);
+
+            console.log("Company Details:", data);
+
+            setSelectedCompany(data);
+            setIsViewModalOpen(false);
+            setIsEditModalOpen(true);
+
+        } catch (err) {
+            console.error("Edit Company Error:", err);
+            toast.error("Failed to fetch company details.");
+        }
+    };
+    console.log("Edit Modal Open:", isEditModalOpen);
+    console.log("Selected Company:", selectedCompany);
 
     return (
         <div className="space-y-1">
@@ -263,7 +298,24 @@ function Companies() {
                                         <div className="flex items-center gap-3">
 
                                             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 text-violet-500">
-                                                <Building2 size={20} />
+                                                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-violet-500/10">
+
+                                                    {company.logo ? (
+                                                        <img
+                                                            src={new URL(
+                                                                company.logo,
+                                                                import.meta.env.VITE_API_BASE_URL
+                                                            ).href}
+                                                            alt={`${company.name} logo`}
+                                                            className="h-full w-full object-contain p-1"
+                                                        />
+                                                    ) : (
+                                                        <span className="text-xl font-bold italic text-violet-500">
+                                                            {company.name.charAt(0).toUpperCase()}
+                                                        </span>
+                                                    )}
+
+                                                </div>
                                             </div>
 
                                             <span className="font-medium text-gray-900 dark:text-white">
@@ -299,14 +351,14 @@ function Companies() {
                                                 title="View Company"
                                                 className="cursor-pointer rounded-lg p-2 text-gray-500 transition-colors hover:bg-violet-500/10 hover:text-violet-500"
                                             >
-                                                <Eye size={18} />
+                                                <Eye size={18} onClick={() => handleViewCompany(company.id)} />
                                             </button>
 
                                             <button
                                                 title="Edit Company"
                                                 className="cursor-pointer rounded-lg p-2 text-gray-500 transition-colors hover:bg-violet-500/10 hover:text-violet-500"
                                             >
-                                                <Pencil size={18} />
+                                                <Pencil size={18} onClick={() => handleEditCompany(company.id)} />
                                             </button>
 
                                             <button
@@ -388,6 +440,26 @@ function Companies() {
             <AddCompanyDrawer
                 isOpen={isDrawerOpen}
                 onClose={() => setIsDrawerOpen(false)}
+                onSuccess={refreshCompanies}
+            />
+
+            <ViewCompanyModal
+                isOpen={isViewModalOpen}
+                company={selectedCompany}
+                onClose={() => {
+                    setIsViewModalOpen(false);
+                    setSelectedCompany(null);
+                }}
+                onEdit={(company) => handleEditCompany(company.id)}
+            />
+
+            <EditCompanyModal
+                isOpen={isEditModalOpen}
+                company={selectedCompany}
+                onClose={() => {
+                    setIsEditModalOpen(false);
+                    setSelectedCompany(null);
+                }}
                 onSuccess={refreshCompanies}
             />
         </div>

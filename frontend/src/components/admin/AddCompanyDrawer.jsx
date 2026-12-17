@@ -1,8 +1,10 @@
-import { X, Building2 } from "lucide-react";
 import { useState } from "react";
 import { createCompany } from "../../services/companyService";
-
+import toast from "react-hot-toast";
+import { X, Building2, Upload, ImagePlus } from "lucide-react";
 function AddCompanyDrawer({ isOpen, onClose, onSuccess }) {
+    const [logo, setLogo] = useState(null);
+    const [logoPreview, setLogoPreview] = useState(null);
 
     const inputClass =
         "w-full rounded-xl border border-gray-200 bg-transparent px-4 py-3 text-sm text-gray-900 outline-none transition-colors focus:border-violet-500 dark:border-white/10 dark:text-white";
@@ -27,7 +29,7 @@ function AddCompanyDrawer({ isOpen, onClose, onSuccess }) {
             ...prev,
             [name]: value,
         }));
-        
+
     };
 
     const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
@@ -36,6 +38,37 @@ function AddCompanyDrawer({ isOpen, onClose, onSuccess }) {
     const isFormValid =
         formData.name.trim() !== "" && isValidEmail;
 
+    const handleLogoChange = (e) => {
+        const file = e.target.files?.[0];
+
+        if (!file) return;
+
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+        ];
+
+        if (!allowedTypes.includes(file.type)) {
+            toast.error("Only JPG, PNG and WEBP images are allowed.");
+            return;
+        }
+
+        if (file.size > 2 * 1024 * 1024) {
+            toast.error("Logo size must not exceed 2 MB.");
+            return;
+        }
+
+        setLogo(file);
+
+        const reader = new FileReader();
+
+        reader.onload = () => {
+            setLogoPreview(reader.result);
+        };
+
+        reader.readAsDataURL(file);
+    };
     if (!isOpen) return null;
 
     const handleSubmit = async () => {
@@ -45,12 +78,18 @@ function AddCompanyDrawer({ isOpen, onClose, onSuccess }) {
         setError("");
 
         try {
-            await createCompany({
-                name: formData.name.trim(),
-                email: formData.email.trim(),
-                phone: formData.phone.trim(),
-                address: formData.address.trim(),
-            });
+            const payload = new FormData();
+
+            payload.append("name", formData.name.trim());
+            payload.append("email", formData.email.trim());
+            payload.append("phone", formData.phone.trim());
+            payload.append("address", formData.address.trim());
+
+            if (logo) {
+                payload.append("logo", logo);
+            }
+
+            await createCompany(payload);
 
             setFormData({
                 name: "",
@@ -58,6 +97,10 @@ function AddCompanyDrawer({ isOpen, onClose, onSuccess }) {
                 phone: "",
                 address: "",
             });
+            setLogo(null);
+            setLogoPreview(null);
+
+            toast.success("Company created successfully! ");
 
             onSuccess?.();
 
@@ -72,6 +115,7 @@ function AddCompanyDrawer({ isOpen, onClose, onSuccess }) {
                     : "Failed to create company. Please try again."
                 )
             );
+            toast.error("Failed to create company");
         } finally {
             setLoading(false);
         }
@@ -125,7 +169,52 @@ function AddCompanyDrawer({ isOpen, onClose, onSuccess }) {
                         </div>
                     )}
 
+                    {/* Company Logo */}
+                    <div>
+                        <label className={labelClass}>
+                            Company Logo
+                        </label>
 
+                        <div className="flex items-center gap-4">
+
+                            <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-violet-500/40 bg-violet-500/10">
+
+                                {logoPreview ? (
+                                    <img
+                                        src={logoPreview}
+                                        alt="Company logo"
+                                        className="h-full w-full object-contain"
+                                    />
+                                ) : (
+                                    <ImagePlus size={32} className="text-violet-500" />
+                                )}
+
+                            </div>
+
+                            <div>
+                                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-violet-500/10 dark:border-white/10 dark:text-white">
+
+                                    <Upload size={16} />
+                                    Upload Logo
+
+                                    <input
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp"
+                                        onChange={handleLogoChange}
+                                        className="hidden"
+                                    />
+                                </label>
+
+                                <p className="mt-2 text-xs text-gray-500">
+                                    JPG, PNG or WEBP. Max 2 MB.
+                                </p>
+
+                                <p className="mt-1 text-xs text-gray-500">
+                                    Optional · Recommended 512 × 512 px
+                                </p>
+                            </div>
+                        </div>
+                    </div>
                     {/* Company Name */}
                     <div>
                         <label className={labelClass} htmlFor="companyName">
