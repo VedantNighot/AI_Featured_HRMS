@@ -1,4 +1,4 @@
-import { Plus, Building2, CheckCircle, XCircle, Search, Filter, ChevronDown, Eye, Pencil, MoreHorizontal } from "lucide-react";
+import { Plus, Building2, CheckCircle, XCircle, Search, Filter, ChevronDown, Eye, Pencil, MoreHorizontal, Ban, CheckCircle2 } from "lucide-react";
 import StatCard from "../../components/admin/StatCard";
 import { useState, useEffect } from "react";
 import { getDashboardStats, getCompanies } from "../../services/companyService";
@@ -7,8 +7,17 @@ import ViewCompanyModal from "../../components/admin/ViewCompanyModal";
 import { getCompanyById } from "../../services/companyService";
 import toast from "react-hot-toast";
 import EditCompanyModal from "../../components/admin/EditCompanyModal";
+import CompanyStatusModal from "../../components/admin/CompanyStatusModal";
+import {
+    activateCompany,
+    deactivateCompany
+} from "../../services/companyService";
 
 function Companies() {
+    const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
+    const [statusCompany, setStatusCompany] = useState(null);
+    const [statusLoading, setStatusLoading] = useState(false);
+    const [openMenuId, setOpenMenuId] = useState(null);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isViewModalOpen, setIsViewModalOpen] = useState(false);
     const [selectedCompany, setSelectedCompany] = useState(null);
@@ -25,6 +34,10 @@ function Companies() {
     const [currentPage, setCurrentPage] = useState(1);
     const [rowsPerPage, setRowsPerPage] = useState(10);
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+    const [menuPosition, setMenuPosition] = useState({
+        top: 0,
+        right: 0,
+    });
 
     useEffect(() => {
         const fetchStats = async () => {
@@ -54,6 +67,30 @@ function Companies() {
 
         fetchCompanies();
     }, [])
+
+    useEffect(() => {
+        const handleOutsideClick = (event) => {
+            if (!event.target.closest("[data-company-menu]")) {
+                setOpenMenuId(null);
+            }
+        };
+        document.addEventListener("mousedown", handleOutsideClick);
+
+        return () => {
+            document.removeEventListener("mousedown", handleOutsideClick);
+        };
+    }, []);
+    useEffect(() => {
+        const closeMenu = () => setOpenMenuId(null);
+
+        window.addEventListener("scroll", closeMenu, true);
+        window.addEventListener("resize", closeMenu);
+
+        return () => {
+            window.removeEventListener("scroll", closeMenu, true);
+            window.removeEventListener("resize", closeMenu);
+        };
+    }, []);
 
     const filteredCompanies = companies.filter((company) => {
         const searchTerm = search.trim().toLowerCase();
@@ -108,6 +145,7 @@ function Companies() {
             setError("Failed to refresh companies.");
         }
     };
+
     const handleViewCompany = async (companyId) => {
         try {
             const data = await getCompanyById(companyId);
@@ -119,11 +157,10 @@ function Companies() {
             toast.error("Failed to fetch company details.");
         }
     };
+
     const handleEditCompany = async (companyId) => {
         try {
             const data = await getCompanyById(companyId);
-
-            console.log("Company Details:", data);
 
             setSelectedCompany(data);
             setIsViewModalOpen(false);
@@ -134,8 +171,62 @@ function Companies() {
             toast.error("Failed to fetch company details.");
         }
     };
-    console.log("Edit Modal Open:", isEditModalOpen);
-    console.log("Selected Company:", selectedCompany);
+    const handleStatusClick = (company) => {
+        setStatusCompany(company);
+        setOpenMenuId(null);
+        setIsStatusModalOpen(true);
+    };
+
+    const handleConfirmStatus = async () => {
+        if (!statusCompany || statusLoading) return;
+
+        setStatusLoading(true);
+
+        try {
+            if (statusCompany.is_active) {
+                await deactivateCompany(statusCompany.id);
+                toast.success("Company deactivated successfully!");
+            } else {
+                await activateCompany(statusCompany.id);
+                toast.success("Company activated successfully!");
+            }
+
+            setIsStatusModalOpen(false);
+            setStatusCompany(null);
+
+            await refreshCompanies();
+
+        } catch (err) {
+            toast.error(
+                err.response?.data?.detail ||
+                "Failed to update company status."
+            );
+        } finally {
+            setStatusLoading(false);
+        }
+    };
+
+    const handleMenuToggle = (event, companyId) => {
+        if (openMenuId === companyId) {
+            setOpenMenuId(null);
+            return;
+        }
+
+        const rect = event.currentTarget.getBoundingClientRect();
+
+        const menuHeight = 160;
+        const spaceBelow = window.innerHeight - rect.bottom;
+
+        setMenuPosition({
+            top: spaceBelow < menuHeight
+                ? Math.max(8, rect.top - menuHeight)
+                : rect.bottom + 8,
+
+            right: Math.max(8, window.innerWidth - rect.right),
+        });
+
+        setOpenMenuId(companyId);
+    };
 
     return (
         <div className="space-y-1">
@@ -330,7 +421,7 @@ function Companies() {
                                     </td>
 
                                     <td className="px-6 py-4 text-gray-500 dark:text-gray-400">
-                                        {company.phone || "9999999999"}
+                                        {company.phone || "—"}
                                     </td>
 
                                     <td className="px-6 py-4">
@@ -361,12 +452,73 @@ function Companies() {
                                                 <Pencil size={18} onClick={() => handleEditCompany(company.id)} />
                                             </button>
 
-                                            <button
-                                                title="More Actions"
-                                                className="cursor-pointer rounded-lg p-2 text-gray-500 transition-colors hover:bg-gray-500/10 dark:hover:text-white"
-                                            >
-                                                <MoreHorizontal size={18} />
-                                            </button>
+
+                                            <div className="relative" data-company-menu>
+
+                                                <button
+                                                    title="More Actions"
+                                                    onClick={(event) => handleMenuToggle(event, company.id)}
+                                                    className="cursor-pointer rounded-lg p-2 text-gray-500 hover:bg-violet-500/10 hover:text-violet-500"
+                                                >
+                                                    <MoreHorizontal size={18} />
+                                                </button>
+
+                                                {openMenuId === company.id && (
+                                                    <div
+                                                        style={{
+                                                            top: menuPosition.top,
+                                                            right: menuPosition.right,
+                                                        }}
+                                                        className="fixed z-40 w-52 rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl dark:border-white/10 dark:bg-[#302C3E]"
+                                                    >
+
+                                                        <button
+                                                            onClick={() => {
+                                                                setOpenMenuId(null);
+                                                                handleViewCompany(company.id);
+                                                            }}
+                                                            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
+                                                        >
+                                                            <Eye size={16} />
+                                                            View Details
+                                                        </button>
+
+                                                        <button
+                                                            onClick={() => {
+                                                                setOpenMenuId(null);
+                                                                handleEditCompany(company.id);
+                                                            }}
+                                                            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
+                                                        >
+                                                            <Pencil size={16} />
+                                                            Edit Company
+                                                        </button>
+
+                                                        <div className="my-1 border-t border-gray-200 dark:border-white/10" />
+
+                                                        <button
+                                                            onClick={() => handleStatusClick(company)}
+                                                            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${company.is_active
+                                                                ? "text-red-500 hover:bg-red-500/10"
+                                                                : "text-green-500 hover:bg-green-500/10"
+                                                                }`}
+                                                        >
+                                                            {company.is_active ? (
+                                                                <Ban size={16} />
+                                                            ) : (
+                                                                <CheckCircle2 size={16} />
+                                                            )}
+
+                                                            {company.is_active
+                                                                ? "Deactivate Company"
+                                                                : "Activate Company"}
+                                                        </button>
+
+                                                    </div>
+                                                )}
+
+                                            </div>
+
 
                                         </div>
                                     </td>
@@ -461,6 +613,18 @@ function Companies() {
                     setSelectedCompany(null);
                 }}
                 onSuccess={refreshCompanies}
+            />
+            <CompanyStatusModal
+                isOpen={isStatusModalOpen}
+                company={statusCompany}
+                loading={statusLoading}
+                onClose={() => {
+                    if (!statusLoading) {
+                        setIsStatusModalOpen(false);
+                        setStatusCompany(null);
+                    }
+                }}
+                onConfirm={handleConfirmStatus}
             />
         </div>
     )

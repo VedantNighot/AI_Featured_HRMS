@@ -16,7 +16,17 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
-from accounts.views import user_profile
+from accounts.views import (
+        user_profile, 
+        user_list,
+        user_create,
+        user_detail,
+        user_update,
+        user_activate,
+        user_deactivate,
+        user_reset_password,
+        user_dashboard_stats
+    )
 from companies.views import (
     company_list,
     company_create,
@@ -28,6 +38,7 @@ from companies.views import (
     membership_list,
     membership_update_status,
     dashboard_stats,
+
 )
 
 from django.conf import settings
@@ -37,6 +48,8 @@ from rest_framework_simplejwt.views import (
     TokenObtainPairView,
     TokenRefreshView,
 )
+
+
 
 
 urlpatterns = [
@@ -55,6 +68,22 @@ urlpatterns = [
     path('api/v1/companies/memberships/',membership_list),
     path('api/v1/companies/memberships/<int:membership_id>/status/',membership_update_status),
     path('api/v1/companies/dashboard/stats/', dashboard_stats),
+    path('api/v1/users/', user_list, name="user-list"),
+    path('api/v1/users/create/', user_create, name="user-create"),
+    path("api/v1/users/<int:user_id>/", user_detail, name="user-detail"),
+    path("api/v1/users/<int:user_id>/update/", user_update, name="user-update"),
+    path("api/v1/users/<int:user_id>/activate/", user_activate, name="user-activate"),
+    path("api/v1/users/<int:user_id>/deactivate/", user_deactivate, name="user-deactivate"),
+    path(
+        "api/v1/users/<int:user_id>/reset-password/",
+        user_reset_password,
+        name="user-reset-password"
+    ),
+    path(
+    "api/v1/users/dashboard/stats/",
+    user_dashboard_stats,
+    name="user-dashboard-stats"
+),
 ]
 
 if settings.DEBUG:

@@ -26,6 +26,13 @@ class Company(models.Model):
         return self.name
     
 class CompanyMembership(models.Model):
+
+    class Role(models.TextChoices):
+        COMPANY_ADMIN = "company_admin", "Company Admin"
+        HR_MANAGER = "hr_manager", "HR Manager"
+        MANAGER = "manager", "Manager"
+        EMPLOYEE = "employee", "Employee"
+
     company = models.ForeignKey(
         Company,
         on_delete=models.CASCADE,
@@ -36,6 +43,12 @@ class CompanyMembership(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="memberships"
+    )
+
+    role = models.CharField(
+        max_length=30,
+        choices=Role.choices,
+        default=Role.EMPLOYEE
     )
 
     is_active = models.BooleanField(default=True)

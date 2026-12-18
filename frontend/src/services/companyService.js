@@ -35,3 +35,19 @@ export const updateCompany = async (companyId, companyData) => {
 
     return response.data;
 };
+
+export const deactivateCompany = async (companyId) => {
+    const response = await api.patch(
+        `companies/${companyId}/deactivate/`
+    );
+
+    return response.data;
+};
+
+export const activateCompany = async (companyId) => {
+    const response = await api.patch(
+        `companies/${companyId}/activate/`
+    );
+
+    return response.data;
+};

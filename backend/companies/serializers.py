@@ -47,6 +47,10 @@ class CompanySerializer(serializers.ModelSerializer):
 
 
 class CompanyMembershipSerializer(serializers.ModelSerializer):
+    role_display = serializers.CharField(
+        source="get_role_display",
+        read_only=True
+    )
 
     class Meta:
         model = CompanyMembership
@@ -55,8 +59,14 @@ class CompanyMembershipSerializer(serializers.ModelSerializer):
             "id",
             "company",
             "user",
+            "role",
+            "role_display",
             "is_active",
             "joined_at",
         ]
 
-        read_only_fields = ["id", "joined_at"]
+        read_only_fields = [
+            "id", 
+            "role_display",
+            "joined_at"
+        ]
