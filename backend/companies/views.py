@@ -11,6 +11,9 @@ from django.shortcuts import get_object_or_404
 from django.contrib.auth import get_user_model
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.decorators import parser_classes
+from uuid import UUID
+
+
 
 @api_view(["GET"])
 def company_list(request):
@@ -125,13 +128,40 @@ def membership_create(request):
 @api_view(["GET"])
 @permission_classes([IsPlatformAdmin])
 def membership_list(request):
-    membership = CompanyMembership.objects.all()
+    memberships = CompanyMembership.objects.select_related(
+        "company",
+        "user"
+    ).all()
+
+    user_id = request.query_params.get("user")
+    company_id = request.query_params.get("company")
+
+    if user_id:
+        try:
+            user_id = int(user_id)
+            if user_id <= 0:
+                raise ValueError
+        except (ValueError, TypeError):
+            return Response(
+                {"user":"Invalid user ID."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        memberships = memberships.filter(user_id=user_id)
+
+    if company_id is not None:
+        try:
+            company_id = UUID(company_id)
+        except (ValueError, TypeError):
+            return Response(
+                {"company":"Invalid Company UUID."},
+                status= status.HTTP_400_BAD_REQUEST
+            )
+        memberships = memberships.filter(company_id=company_id)
 
     serializer = CompanyMembershipSerializer(
-        membership,
+        memberships,
         many=True
     )
-
     return Response(serializer.data)
 
 @api_view(["PATCH"])
@@ -155,6 +185,33 @@ def membership_update_status(request, membership_id):
         serializer.errors,
         status=status.HTTP_400_BAD_REQUEST
     )
+
+@api_view(["PATCH"])
+@permission_classes([IsPlatformAdmin])
+def membership_update_role(request, membership_id):
+    membership = get_object_or_404(
+        CompanyMembership,
+        id=membership_id
+    )
+
+    serializer = CompanyMembershipSerializer(
+        membership,
+        data={"role": request.data.get("role")},
+        partial=True
+    )
+
+    if serializer.is_valid():
+        serializer.save()
+        return Response(
+            serializer.data,
+            status=status.HTTP_200_OK
+        )
+
+    return Response(
+        serializer.errors,
+        status=status.HTTP_400_BAD_REQUEST
+    )
+
 @api_view(['GET'])
 @permission_classes([IsPlatformAdmin])
 def dashboard_stats(request):

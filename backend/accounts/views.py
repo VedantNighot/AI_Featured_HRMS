@@ -67,6 +67,12 @@ def user_detail(request, user_id):
 @permission_classes([IsPlatformAdmin])
 def user_update(request, user_id):
     user = get_object_or_404(User, id=user_id)
+    
+    if user.is_superuser and user.id != request.user.id:
+        return Response(
+            {"detail": "You cannot modify another Super Admin account."},
+            status=status.HTTP_403_FORBIDDEN
+        )
 
     serializer = UserManagementSerializer(
         user,
@@ -85,6 +91,8 @@ def user_update(request, user_id):
         serializer.errors,
         status=status.HTTP_400_BAD_REQUEST
     )
+
+
 
 @api_view(["PATCH"])
 @permission_classes([IsPlatformAdmin])

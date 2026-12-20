@@ -38,6 +38,7 @@ from companies.views import (
     membership_list,
     membership_update_status,
     dashboard_stats,
+    membership_update_role,
 
 )
 
@@ -80,10 +81,15 @@ urlpatterns = [
         name="user-reset-password"
     ),
     path(
-    "api/v1/users/dashboard/stats/",
-    user_dashboard_stats,
-    name="user-dashboard-stats"
-),
+        "api/v1/users/dashboard/stats/",
+        user_dashboard_stats,
+        name="user-dashboard-stats"
+    ),
+    path(
+        "api/v1/companies/memberships/<int:membership_id>/role/",
+        membership_update_role,
+        name="membership-update-role"
+    ),
 ]
 
 if settings.DEBUG:
