@@ -42,14 +42,13 @@ from companies.views import (
     my_memberships,
 
 )
-
 from django.conf import settings
 from django.conf.urls.static import static
-
 from rest_framework_simplejwt.views import (
     TokenObtainPairView,
     TokenRefreshView,
 )
+from django.urls import path, include
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -93,6 +92,7 @@ urlpatterns = [
         my_memberships,
         name="my-memberships"
     ),
+    path("api/v1/companies/", include("departments.urls")),
 ]
 
 if settings.DEBUG:

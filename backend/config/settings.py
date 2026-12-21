@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     'companies',
     'corsheaders',
     "rest_framework_simplejwt.token_blacklist",
+    "departments",
 ]
 
 MIDDLEWARE = [
