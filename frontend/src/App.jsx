@@ -5,17 +5,21 @@ import Dashboard from "./pages/admin/Dashboard";
 import AdminLayout from "./layouuts/AdminLayout";
 import Companies from "./pages/admin/Companies";
 import { Toaster } from "react-hot-toast";
+import Users from "./pages/admin/Users";
+import CompanyDashboard from "./pages/company/CompanyDashboard";
+import CompanyProtectedRoute from "./routes/CompanyProtectedRoute";
+import CompanyLayout from "./layouuts/CompanyLayout";
 
 function App() {
     return (
         <>
-            <Toaster 
+            <Toaster
                 position="top-right"
                 toastOptions={{
-                    duration:3500,
+                    duration: 3500,
                     style: {
                         background: "#272433",
-                        color:"#ffffff",
+                        color: "#ffffff",
                         borderRadius: "12px",
                         padding: "14px",
                         font: "14px",
@@ -36,23 +40,29 @@ function App() {
 
                         <Route path="dashboard" element={<Dashboard />} />
                         <Route path="companies" element={<Companies />} />
+                        <Route path="users" element={<Users />} />
 
                     </Route>
                 </Route>
 
                 {/* Company Routes */}
-                <Route element={<ProtectedRoute />}>
-                    <Route
-                        path="/company/dashboard"
-                        element={<h1>Company Dashboard</h1>}
-                    />
+                <Route element={<CompanyProtectedRoute />}>
+
+                    <Route path="/company" element={<CompanyLayout />}>
+
+                        <Route index element={<Navigate to="dashboard" replace />} />
+
+                        <Route path="dashboard" element={<CompanyDashboard />} />
+
+                    </Route>
+
                 </Route>
 
                 {/* Unknown Routes */}
                 <Route path="*" element={<Navigate to="/login" replace />} />
 
             </Routes>
-        
+
         </>
     );
 }

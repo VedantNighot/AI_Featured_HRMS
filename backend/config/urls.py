@@ -39,6 +39,7 @@ from companies.views import (
     membership_update_status,
     dashboard_stats,
     membership_update_role,
+    my_memberships,
 
 )
 
@@ -49,9 +50,6 @@ from rest_framework_simplejwt.views import (
     TokenObtainPairView,
     TokenRefreshView,
 )
-
-
-
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -89,6 +87,11 @@ urlpatterns = [
         "api/v1/companies/memberships/<int:membership_id>/role/",
         membership_update_role,
         name="membership-update-role"
+    ),
+    path(
+        "api/v1/companies/my-memberships/",
+        my_memberships,
+        name="my-memberships"
     ),
 ]
 

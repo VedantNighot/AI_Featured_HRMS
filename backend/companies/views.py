@@ -1,5 +1,8 @@
 from django.shortcuts import render
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+
 from rest_framework.response import Response
 from .models import Company, CompanyMembership
 from .serializers import CompanySerializer, CompanyMembershipSerializer
@@ -238,3 +241,20 @@ def dashboard_stats(request):
             is_active=False
         ).count(),
     })
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def my_memberships(request):
+
+    memberships = CompanyMembership.objects.filter(
+        user=request.user,
+        is_active=True,
+        company__is_active=True
+    ).select_related("company", "user")
+
+    serializer = CompanyMembershipSerializer(
+        memberships,
+        many=True
+    )
+
+    return Response(serializer.data)
