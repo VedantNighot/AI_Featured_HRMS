@@ -46,7 +46,8 @@ const navigationGroups = [
             {
                 name: "Departments",
                 icon: Network,
-                path: "/company/departments"
+                path: "/company/departments",
+                ready: true
             }
         ]
     },
@@ -115,6 +116,7 @@ const rolePermissions = {
     manager: [
         "Dashboard",
         "Employees",
+        "Departments",
         "Attendance",
         "Leave Management",
         "AI Assistant"
@@ -372,8 +374,8 @@ function CompanyLayout() {
 
                     {companyMenuOpen && (
                         <div className={`absolute z-50 rounded-xl border border-gray-200 bg-white p-2 shadow-xl dark:border-white/10 dark:bg-[#302C3F] ${collapsed
-                                ? "left-full top-0 ml-3 w-64"
-                                : "left-0 right-0 top-full mt-2"
+                            ? "left-full top-0 ml-3 w-64"
+                            : "left-0 right-0 top-full mt-2"
                             }`}>
 
                             <p className="px-3 py-2 text-[10px] font-semibold tracking-wider text-gray-400">
@@ -393,8 +395,8 @@ function CompanyLayout() {
                                             type="button"
                                             onClick={() => handleCompanySwitch(membership.company)}
                                             className={`flex w-full items-center gap-3 rounded-lg p-3 text-left transition ${isSelected
-                                                    ? "bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400"
-                                                    : "text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
+                                                ? "bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400"
+                                                : "text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
                                                 }`}
                                         >
 
@@ -505,7 +507,7 @@ function CompanyLayout() {
 
                     <button
                         type="button"
-                        onClick={logout}
+                        onClick={handleLogout}
                         title="Logout"
                         className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-red-500 transition hover:bg-red-50 dark:hover:bg-red-500/10 ${collapsed ? "justify-center" : ""
                             }`}

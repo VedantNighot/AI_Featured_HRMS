@@ -9,6 +9,8 @@ import Users from "./pages/admin/Users";
 import CompanyDashboard from "./pages/company/CompanyDashboard";
 import CompanyProtectedRoute from "./routes/CompanyProtectedRoute";
 import CompanyLayout from "./layouuts/CompanyLayout";
+import Departments from "./pages/company/Departments";
+import DepartmentProtectedRoute from "./routes/DepartmentProtectedRoute";
 
 function App() {
     return (
@@ -47,15 +49,17 @@ function App() {
 
                 {/* Company Routes */}
                 <Route element={<CompanyProtectedRoute />}>
-
                     <Route path="/company" element={<CompanyLayout />}>
 
                         <Route index element={<Navigate to="dashboard" replace />} />
 
                         <Route path="dashboard" element={<CompanyDashboard />} />
 
-                    </Route>
+                        <Route element={<DepartmentProtectedRoute />}>
+                            <Route path="departments" element={<Departments />} />
+                        </Route>
 
+                    </Route>
                 </Route>
 
                 {/* Unknown Routes */}

@@ -66,7 +66,7 @@ function CompanyDashboard() {
                 <RecentActivity />
                 <AIInsights />
             </div>
-
+            
         </div>
     );
 }

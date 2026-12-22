@@ -1,10 +1,13 @@
 from django.db import IntegrityError, transaction
-from rest_framework import generics, serializers
+from rest_framework import generics, serializers, status
 from rest_framework.permissions import IsAuthenticated
 
 from .models import Department
 from .serializers import DepartmentSerializer
 from .permissions import DepartmentPermission
+
+from rest_framework import status
+from rest_framework.response import Response
 
 
 class DepartmentListCreateView(generics.ListCreateAPIView):
@@ -47,3 +50,97 @@ class DepartmentListCreateView(generics.ListCreateAPIView):
             raise serializers.ValidationError({
                 "detail": "Department could not be created due to a database constraint."
             })
+
+class DepartmentDetailUpdateView(generics.RetrieveUpdateAPIView):
+
+    serializer_class = DepartmentSerializer
+
+    permission_classes = [
+        IsAuthenticated,
+        DepartmentPermission
+    ]
+
+    lookup_url_kwarg = "department_id"
+
+    def get_queryset(self):
+        return Department.objects.filter(
+            company_id=self.kwargs["company_id"]
+        ).select_related("company")
+
+    def perform_update(self, serializer):
+
+        department = self.get_object()
+
+        name = serializer.validated_data.get(
+            "name", department.name
+        )
+
+        code = serializer.validated_data.get(
+            "code", department.code
+        )
+
+        departments = self.get_queryset().exclude(
+            id=department.id
+        )
+
+        if departments.filter(name__iexact=name).exists():
+            raise serializers.ValidationError({
+                "name": "Department name already exists."
+            })
+
+        if departments.filter(code__iexact=code).exists():
+            raise serializers.ValidationError({
+                "code": "Department code already exists."
+            })
+
+        try:
+            with transaction.atomic():
+                serializer.save()
+
+        except IntegrityError:
+            raise serializers.ValidationError({
+                "detail": "Department could not be updated due to a database constraint."
+            })
+
+class DepartmentStatusView(generics.GenericAPIView):
+
+    serializer_class = DepartmentSerializer
+
+    permission_classes = [
+        IsAuthenticated,
+        DepartmentPermission
+    ]
+
+    lookup_url_kwarg = "department_id"
+
+    def get_queryset(self):
+        return Department.objects.filter(
+            company_id=self.kwargs["company_id"]
+        )
+
+    def patch(self, request, *args, **kwargs):
+
+        department = self.get_object()
+
+        is_active = request.data.get("is_active")
+
+        if not isinstance(is_active, bool):
+            return Response(
+                {"is_active": "A boolean value is required."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        department.is_active = is_active
+
+        department.save(
+            update_fields=["is_active", "updated_at"]
+        )
+
+        return Response({
+            "message": (
+                "Department activated successfully."
+                if is_active
+                else "Department deactivated successfully."
+            ),
+            "is_active": department.is_active
+        }, status=status.HTTP_200_OK)
