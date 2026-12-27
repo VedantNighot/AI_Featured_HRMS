@@ -93,6 +93,7 @@ urlpatterns = [
         name="my-memberships"
     ),
     path("api/v1/companies/", include("departments.urls")),
+    path("api/v1/companies/", include("employees.urls")),
 ]
 
 if settings.DEBUG:
