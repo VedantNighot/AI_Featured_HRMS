@@ -15,6 +15,8 @@ from .views import (
 from employees.views import (
     EmployeeAddressListCreateView,
     EmployeeAddressDetailUpdateView,
+    EmergencyContactListCreateView,
+    EmergencyContactDetailUpdateView,
 )
 
 
@@ -79,4 +81,15 @@ urlpatterns = [
         EmployeeAddressDetailUpdateView.as_view(),
         name="employee-address-detail-update"
     ),
+    path(
+    "<uuid:company_id>/employees/<uuid:employee_id>/emergency-contacts/",
+    EmergencyContactListCreateView.as_view(),
+    name="emergency-contact-list-create"
+),
+
+path(
+    "<uuid:company_id>/employees/<uuid:employee_id>/emergency-contacts/<uuid:contact_id>/",
+    EmergencyContactDetailUpdateView.as_view(),
+    name="emergency-contact-detail-update"
+),
 ]

@@ -17,6 +17,7 @@ from employees.models import (
     Employee,
     EmployeeHistory,
     EmployeeAddress,
+    EmergencyContact,
 )
 
 User = get_user_model()
@@ -1759,3 +1760,110 @@ class EmployeeAddressAPITestCase(APITestCase):
 
         response = self.client.get(self.list_url)
         self.assertEqual(response.status_code, 403)
+
+class EmergencyContactAPITestCase(EmployeeAPITestCase):
+
+    def setUp(self):
+        super().setUp()
+
+        self.contact_url = (
+            f"/api/v1/companies/{self.company.id}/"
+            f"employees/{self.employee.id}/emergency-contacts/"
+        )
+
+        self.contact = EmergencyContact.objects.create(
+            employee=self.employee,
+            name="Rajesh Sharma",
+            relationship="Father",
+            phone="9876543210",
+            is_primary=True
+        )
+
+        self.contact_detail_url = (
+            f"{self.contact_url}{self.contact.id}/"
+        )
+
+        self.contact_payload = {
+            "name": "Sunita Sharma",
+            "relationship": "Mother",
+            "phone": "9876543212",
+            "is_primary": True
+        }
+
+    def test_emergency_contact_list(self):
+        response = self.client.get(self.contact_url)
+        self.assertEqual(response.status_code, 200)
+
+    def test_emergency_contact_create(self):
+        response = self.client.post(
+            self.contact_url,
+            self.contact_payload,
+            format="json"
+        )
+        self.assertEqual(response.status_code, 201)
+
+    def test_primary_contact_switch(self):
+        response = self.client.post(
+            self.contact_url,
+            self.contact_payload,
+            format="json"
+        )
+        self.assertEqual(response.status_code, 201)
+
+        self.contact.refresh_from_db()
+        self.assertFalse(self.contact.is_primary)
+
+        self.assertEqual(
+            EmergencyContact.objects.filter(
+                employee=self.employee,
+                is_primary=True
+            ).count(),
+            1
+        )
+
+    def test_emergency_contact_detail(self):
+        response = self.client.get(self.contact_detail_url)
+        self.assertEqual(response.status_code, 200)
+
+    def test_emergency_contact_update(self):
+        response = self.client.patch(
+            self.contact_detail_url,
+            {"phone": "9876543215"},
+            format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+
+        self.contact.refresh_from_db()
+        self.assertEqual(self.contact.phone, "9876543215")
+
+    def test_invalid_phone(self):
+        payload = self.contact_payload.copy()
+        payload["phone"] = "123"
+
+        response = self.client.post(
+            self.contact_url,
+            payload,
+            format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_manager_access_denied(self):
+        manager = self.create_role_user(
+            "contact_manager", "manager"
+        )
+        self.client.force_authenticate(user=manager)
+
+        response = self.client.get(self.contact_url)
+        self.assertEqual(response.status_code, 403)
+
+    def test_unauthenticated_access(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.get(self.contact_url)
+        self.assertEqual(response.status_code, 401)
+
+    def test_delete_not_allowed(self):
+        response = self.client.delete(
+            self.contact_detail_url
+        )
+        self.assertEqual(response.status_code, 405)

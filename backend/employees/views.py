@@ -1,3 +1,4 @@
+from django.shortcuts import get_object_or_404
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -25,9 +26,15 @@ from .permissions import (
     EmployeePermission,
 )
 
-from employees.models import EmployeeAddress
+from employees.models import (
+    EmployeeAddress, 
+    EmergencyContact,
+)
 
-from employees.serializers import EmployeeAddressSerializer
+from employees.serializers import (
+    EmployeeAddressSerializer,
+    EmergencyContactSerializer,
+)
 
 from employees.permissions import EmployeeSensitiveDataPermission
 
@@ -635,8 +642,6 @@ class EmployeeAddressListCreateView(generics.ListCreateAPIView):
     ]
 
     def get_employee(self):
-        from django.shortcuts import get_object_or_404
-
         return get_object_or_404(
             Employee,
             id=self.kwargs["employee_id"],
@@ -712,3 +717,96 @@ class EmployeeAddressDetailUpdateView(
             raise ValidationError({
                 "address_type": "Unable to update duplicate address."
             })
+
+
+class EmergencyContactListCreateView(generics.ListCreateAPIView):
+
+    serializer_class = EmergencyContactSerializer
+    permission_classes = [
+        IsAuthenticated,
+        EmployeeSensitiveDataPermission
+    ]
+
+    def get_employee(self):
+        return get_object_or_404(
+            Employee,
+            id=self.kwargs["employee_id"],
+            company_id=self.company_membership.company_id
+        )
+
+    def get_queryset(self):
+        return EmergencyContact.objects.filter(
+            employee=self.get_employee()
+        ).order_by("-is_primary", "name")
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+
+        employee = get_object_or_404(
+            Employee.objects.select_for_update(),
+            id=self.kwargs["employee_id"],
+            company_id=self.company_membership.company_id
+        )
+
+        if serializer.validated_data.get("is_primary", False):
+            EmergencyContact.objects.filter(
+                employee=employee,
+                is_primary=True
+            ).update(
+                is_primary=False,
+                updated_at=timezone.now()
+            )
+
+        serializer.save(employee=employee)
+
+
+class EmergencyContactDetailUpdateView(generics.RetrieveUpdateAPIView):
+
+    serializer_class = EmergencyContactSerializer
+    permission_classes = [
+        IsAuthenticated,
+        EmployeeSensitiveDataPermission
+    ]
+
+    lookup_url_kwarg = "contact_id"
+
+    def get_queryset(self):
+        return EmergencyContact.objects.filter(
+            employee_id=self.kwargs["employee_id"],
+            employee__company_id=self.company_membership.company_id
+        )
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+
+        employee = get_object_or_404(
+            Employee.objects.select_for_update(),
+            id=self.kwargs["employee_id"],
+            company_id=self.company_membership.company_id
+        )
+
+        contact = get_object_or_404(
+            EmergencyContact,
+            id=serializer.instance.pk,
+            employee=employee
+        )
+
+        serializer.instance = contact
+
+        is_primary = serializer.validated_data.get(
+            "is_primary",
+            contact.is_primary
+        )
+
+        if is_primary:
+            EmergencyContact.objects.filter(
+                employee=employee,
+                is_primary=True
+            ).exclude(
+                pk=contact.pk
+            ).update(
+                is_primary=False,
+                updated_at=timezone.now()
+            )
+
+        serializer.save()
