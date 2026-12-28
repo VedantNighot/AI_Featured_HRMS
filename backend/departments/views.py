@@ -1,13 +1,15 @@
 from django.db import IntegrityError, transaction
+
 from rest_framework import generics, serializers, status
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
 
 from .models import Department
 from .serializers import DepartmentSerializer
 from .permissions import DepartmentPermission
+from employees.models import Employee
 
-from rest_framework import status
-from rest_framework.response import Response
 
 
 class DepartmentListCreateView(generics.ListCreateAPIView):
@@ -16,7 +18,7 @@ class DepartmentListCreateView(generics.ListCreateAPIView):
 
     permission_classes = [
         IsAuthenticated,
-        DepartmentPermission
+        DepartmentPermission,
     ]
 
     def get_queryset(self):
@@ -51,13 +53,14 @@ class DepartmentListCreateView(generics.ListCreateAPIView):
                 "detail": "Department could not be created due to a database constraint."
             })
 
+
 class DepartmentDetailUpdateView(generics.RetrieveUpdateAPIView):
 
     serializer_class = DepartmentSerializer
 
     permission_classes = [
         IsAuthenticated,
-        DepartmentPermission
+        DepartmentPermission,
     ]
 
     lookup_url_kwarg = "department_id"
@@ -69,7 +72,7 @@ class DepartmentDetailUpdateView(generics.RetrieveUpdateAPIView):
 
     def perform_update(self, serializer):
 
-        department = self.get_object()
+        department = serializer.instance
 
         name = serializer.validated_data.get(
             "name", department.name
@@ -102,13 +105,14 @@ class DepartmentDetailUpdateView(generics.RetrieveUpdateAPIView):
                 "detail": "Department could not be updated due to a database constraint."
             })
 
+
 class DepartmentStatusView(generics.GenericAPIView):
 
     serializer_class = DepartmentSerializer
 
     permission_classes = [
         IsAuthenticated,
-        DepartmentPermission
+        DepartmentPermission,
     ]
 
     lookup_url_kwarg = "department_id"
@@ -121,7 +125,6 @@ class DepartmentStatusView(generics.GenericAPIView):
     def patch(self, request, *args, **kwargs):
 
         department = self.get_object()
-
         is_active = request.data.get("is_active")
 
         if not isinstance(is_active, bool):
@@ -129,6 +132,22 @@ class DepartmentStatusView(generics.GenericAPIView):
                 {"is_active": "A boolean value is required."},
                 status=status.HTTP_400_BAD_REQUEST
             )
+
+        if not is_active:
+            has_active_employees = Employee.objects.filter(
+                company_id=department.company_id,
+                department=department,
+                employment_status__in=[
+                    Employee.EmploymentStatus.ACTIVE,
+                    Employee.EmploymentStatus.PROBATION,
+                    Employee.EmploymentStatus.NOTICE_PERIOD,
+                ],
+            ).exists()
+
+            if has_active_employees:
+                raise serializers.ValidationError({
+                    "is_active": "Cannot deactivate this department because it is assigned to active employees."
+                })
 
         department.is_active = is_active
 

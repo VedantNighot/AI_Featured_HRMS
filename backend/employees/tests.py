@@ -5,6 +5,18 @@ from rest_framework import status
 
 from companies.models import Company, CompanyMembership
 from .models import Designation, EmploymentType
+from datetime import date, timedelta
+
+from django.utils import timezone
+
+from departments.models import Department
+
+from employees.models import (
+    Designation,
+    EmploymentType,
+    Employee,
+    EmployeeHistory,
+)
 
 User = get_user_model()
 
@@ -1043,3 +1055,396 @@ class EmploymentTypeAPITestCase(APITestCase):
             response.status_code,
             status.HTTP_403_FORBIDDEN
         )
+
+class EmployeeAPITestCase(APITestCase):
+
+    def setUp(self):
+        User = get_user_model()
+
+        self.company = Company.objects.create(
+            name="Employee Test Company",
+            email="company@example.com"
+        )
+
+        self.other_company = Company.objects.create(
+            name="Other Test Company",
+            email="other@example.com"
+        )
+
+        self.admin = User.objects.create_user(
+            username="employee_admin",
+            email="admin@example.com",
+            password="TestPassword123!"
+        )
+
+        self.membership = CompanyMembership.objects.create(
+            company=self.company,
+            user=self.admin,
+            role="company_admin",
+            is_active=True
+        )
+
+        self.department = Department.objects.create(
+            company=self.company,
+            name="Information Technology",
+            code="IT"
+        )
+
+        self.designation = Designation.objects.create(
+            company=self.company,
+            name="Software Engineer",
+            code="SE"
+        )
+
+        self.employment_type = EmploymentType.objects.create(
+            company=self.company,
+            name="Permanent",
+            code="PERM"
+        )
+
+        self.employee = Employee.objects.create(
+            company=self.company,
+            employee_code="EMP001",
+            first_name="Rahul",
+            last_name="Sharma",
+            personal_email="rahul@example.com",
+            phone="9876543210",
+            department=self.department,
+            designation=self.designation,
+            employment_type=self.employment_type,
+            joining_date=date(2026, 1, 1)
+        )
+
+        self.list_url = (
+            f"/api/v1/companies/{self.company.id}/employees/"
+        )
+
+        self.detail_url = (
+            f"{self.list_url}{self.employee.id}/"
+        )
+
+        self.status_url = f"{self.detail_url}status/"
+
+        self.payload = {
+            "employee_code": "EMP002",
+            "first_name": "Amit",
+            "last_name": "Patil",
+            "department": str(self.department.id),
+            "designation": str(self.designation.id),
+            "employment_type": str(self.employment_type.id),
+            "joining_date": "2026-01-01"
+        }
+
+        self.client.force_authenticate(user=self.admin)
+
+    def create_role_user(self, username, role):
+        user = get_user_model().objects.create_user(
+            username=username,
+            email=f"{username}@example.com",
+            password="TestPassword123!"
+        )
+
+        CompanyMembership.objects.create(
+            company=self.company,
+            user=user,
+            role=role,
+            is_active=True
+        )
+
+        return user
+
+    def test_employee_list(self):
+        response = self.client.get(self.list_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+
+    def test_employee_create(self):
+        response = self.client.post(
+            self.list_url, self.payload, format="json"
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(
+            Employee.objects.filter(
+                company=self.company,
+                employee_code="EMP002"
+            ).exists()
+        )
+
+    def test_employee_detail(self):
+        response = self.client.get(self.detail_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["employee_code"], "EMP001")
+
+    def test_employee_update(self):
+        response = self.client.patch(
+            self.detail_url,
+            {"first_name": "Updated Rahul"},
+            format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.employee.refresh_from_db()
+        self.assertEqual(self.employee.first_name, "Updated Rahul")
+
+    def test_duplicate_employee_code(self):
+        payload = {**self.payload, "employee_code": "EMP001"}
+        response = self.client.post(
+            self.list_url, payload, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_case_insensitive_duplicate_code(self):
+        payload = {**self.payload, "employee_code": "emp001"}
+        response = self.client.post(
+            self.list_url, payload, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_future_date_of_birth(self):
+        payload = {
+            **self.payload,
+            "date_of_birth": str(
+                timezone.localdate() + timedelta(days=1)
+            )
+        }
+        response = self.client.post(
+            self.list_url, payload, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_joining_before_birth(self):
+        payload = {
+            **self.payload,
+            "date_of_birth": "2026-02-01"
+        }
+        response = self.client.post(
+            self.list_url, payload, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_invalid_confirmation_date(self):
+        response = self.client.patch(
+            self.detail_url,
+            {"confirmation_date": "2025-01-01"},
+            format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_self_reporting_manager(self):
+        response = self.client.patch(
+            self.detail_url,
+            {"reporting_manager": str(self.employee.id)},
+            format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_cross_company_department(self):
+        department = Department.objects.create(
+            company=self.other_company,
+            name="Finance",
+            code="FIN"
+        )
+
+        payload = {
+            **self.payload,
+            "department": str(department.id)
+        }
+
+        response = self.client.post(
+            self.list_url, payload, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_status_update(self):
+        response = self.client.patch(
+            self.status_url,
+            {"employment_status": "probation"},
+            format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.employee.refresh_from_db()
+        self.assertEqual(
+            self.employee.employment_status, "probation"
+        )
+
+    def test_invalid_status(self):
+        response = self.client.patch(
+            self.status_url,
+            {"employment_status": "invalid"},
+            format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_status_history(self):
+        response = self.client.patch(
+            self.status_url,
+            {"employment_status": "probation"},
+            format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+
+        history = EmployeeHistory.objects.get(
+            employee=self.employee,
+            change_type="status"
+        )
+
+        self.assertEqual(
+            history.previous_data["employment_status"], "active"
+        )
+        self.assertEqual(
+            history.new_data["employment_status"], "probation"
+        )
+        self.assertEqual(history.changed_by, self.admin)
+
+    def test_status_idempotency(self):
+        response = self.client.patch(
+            self.status_url,
+            {"employment_status": "active"},
+            format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+
+        self.assertFalse(
+            EmployeeHistory.objects.filter(
+                employee=self.employee,
+                change_type="status"
+            ).exists()
+        )
+
+    def test_joining_history(self):
+        response = self.client.post(
+            self.list_url, self.payload, format="json"
+        )
+        self.assertEqual(response.status_code, 201)
+
+        self.assertTrue(
+            EmployeeHistory.objects.filter(
+                employee_id=response.data["id"],
+                change_type="joining"
+            ).exists()
+        )
+
+    def test_unauthenticated_access(self):
+        self.client.force_authenticate(user=None)
+        response = self.client.get(self.list_url)
+        self.assertEqual(response.status_code, 401)
+
+    def test_unauthorized_company(self):
+        url = (
+            f"/api/v1/companies/{self.other_company.id}/employees/"
+        )
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 403)
+
+    def test_inactive_membership(self):
+        self.membership.is_active = False
+        self.membership.save()
+
+        response = self.client.get(self.list_url)
+        self.assertEqual(response.status_code, 403)
+
+    def test_inactive_company(self):
+        self.company.is_active = False
+        self.company.save()
+
+        response = self.client.get(self.list_url)
+        self.assertEqual(response.status_code, 403)
+
+    def test_hr_manager_create(self):
+        user = self.create_role_user("test_hr", "hr_manager")
+        self.client.force_authenticate(user=user)
+
+        response = self.client.post(
+            self.list_url, self.payload, format="json"
+        )
+        self.assertEqual(response.status_code, 201)
+
+    def test_manager_create_denied(self):
+        user = self.create_role_user("test_manager", "manager")
+        self.client.force_authenticate(user=user)
+
+        response = self.client.post(
+            self.list_url, self.payload, format="json"
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_manager_update_denied(self):
+        user = self.create_role_user("test_manager", "manager")
+        self.client.force_authenticate(user=user)
+
+        response = self.client.patch(
+            self.detail_url,
+            {"first_name": "Updated"},
+            format="json"
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_employee_own_profile(self):
+        user = self.create_role_user("test_employee", "employee")
+
+        self.employee.user = user
+        self.employee.save()
+
+        self.client.force_authenticate(user=user)
+
+        response = self.client.get(self.detail_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("personal_email", response.data)
+        self.assertNotIn("phone", response.data)
+        self.assertNotIn("date_of_birth", response.data)
+
+    def test_employee_other_profile_denied(self):
+        user = self.create_role_user("test_employee", "employee")
+        self.client.force_authenticate(user=user)
+
+        response = self.client.get(self.detail_url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_employee_self_update_denied(self):
+        user = self.create_role_user("test_employee", "employee")
+
+        self.employee.user = user
+        self.employee.save()
+
+        self.client.force_authenticate(user=user)
+
+        response = self.client.patch(
+            self.detail_url,
+            {"first_name": "Updated"},
+            format="json"
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_employee_status_update_denied(self):
+        user = self.create_role_user("test_employee", "employee")
+        self.client.force_authenticate(user=user)
+
+        response = self.client.patch(
+            self.status_url,
+            {"employment_status": "inactive"},
+            format="json"
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_employee_delete_denied(self):
+        user = self.create_role_user("test_employee", "employee")
+
+        self.employee.user = user
+        self.employee.save()
+
+        self.client.force_authenticate(user=user)
+
+        response = self.client.delete(self.detail_url)
+        self.assertEqual(response.status_code, 403)
+
+    def test_superadmin_access_denied(self):
+        user = get_user_model().objects.create_superuser(
+            username="platform_test_admin",
+            email="platform@example.com",
+            password="TestPassword123!"
+        )
+
+        self.client.force_authenticate(user=user)
+
+        response = self.client.get(self.list_url)
+        self.assertEqual(response.status_code, 403)

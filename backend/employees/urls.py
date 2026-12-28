@@ -7,6 +7,9 @@ from .views import (
     EmploymentTypeListCreateView,
     EmploymentTypeDetailUpdateView,
     EmploymentTypeStatusView,
+    EmployeeListCreateView,
+    EmployeeDetailUpdateView,
+    EmployeeStatusView,
 )
 
 
@@ -42,6 +45,23 @@ urlpatterns = [
         "<uuid:company_id>/employment-types/<uuid:employment_type_id>/status/",
         EmploymentTypeStatusView.as_view(),
         name="employment-type-status",
+    ),
+        path(
+        "<uuid:company_id>/employees/",
+        EmployeeListCreateView.as_view(),
+        name="employee-list-create",
+    ),
+
+    path(
+        "<uuid:company_id>/employees/<uuid:employee_id>/",
+        EmployeeDetailUpdateView.as_view(),
+        name="employee-detail-update",
+    ),
+
+    path(
+        "<uuid:company_id>/employees/<uuid:employee_id>/status/",
+        EmployeeStatusView.as_view(),
+        name="employee-status",
     ),
 
 ]

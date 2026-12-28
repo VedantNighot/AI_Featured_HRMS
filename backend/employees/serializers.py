@@ -706,3 +706,42 @@ class EmployeeHistorySerializer(serializers.ModelSerializer):
         ]
 
         read_only_fields = fields
+
+class EmployeeBasicSerializer(serializers.ModelSerializer):
+
+    full_name = serializers.CharField(read_only=True)
+
+    department_name = serializers.CharField(
+        source="department.name",
+        read_only=True
+    )
+
+    designation_name = serializers.CharField(
+        source="designation.name",
+        read_only=True
+    )
+
+    employment_type_name = serializers.CharField(
+        source="employment_type.name",
+        read_only=True
+    )
+
+    class Meta:
+        model = Employee
+
+        fields = [
+            "id",
+            "employee_code",
+            "first_name",
+            "middle_name",
+            "last_name",
+            "full_name",
+            "work_email",
+            "department_name",
+            "designation_name",
+            "employment_type_name",
+            "joining_date",
+            "employment_status",
+        ]
+
+        read_only_fields = fields

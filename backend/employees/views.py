@@ -1,13 +1,30 @@
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .models import Designation, Employee, EmploymentType
-from .serializers import (DesignationSerializer, EmploymentTypeSerializer,)
-from .permissions import EmployeeMasterDataPermission
+from .models import (
+    Designation,
+    Employee,
+    EmploymentType,
+    EmployeeHistory,
+)
+
+from .serializers import (
+    DesignationSerializer,
+    EmploymentTypeSerializer,
+    EmployeeSerializer,
+    EmployeeBasicSerializer,
+)
+
+from .permissions import (
+    EmployeeMasterDataPermission,
+    EmployeePermission,
+)
+from employees.models import Employee
 
 
 class DesignationListCreateView(generics.ListCreateAPIView):
@@ -330,6 +347,276 @@ class EmploymentTypeStatusView(generics.GenericAPIView):
             {
                 "message": f"Employment type {action} successfully.",
                 "is_active": employment_type.is_active,
+            },
+            status=status.HTTP_200_OK
+        )
+
+class EmployeeListCreateView(generics.ListCreateAPIView):
+
+    permission_classes = [
+        IsAuthenticated,
+        EmployeePermission,
+    ]
+
+    def get_serializer_class(self):
+
+        if self.company_membership.role in [
+            "company_admin",
+            "hr_manager",
+        ]:
+            return EmployeeSerializer
+
+        return EmployeeBasicSerializer
+
+    def get_serializer_context(self):
+
+        context = super().get_serializer_context()
+
+        context["company"] = self.company_membership.company
+
+        return context
+
+    def get_queryset(self):
+
+        membership = self.company_membership
+
+        queryset = Employee.objects.filter(
+            company_id=membership.company_id
+        ).select_related(
+            "company",
+            "department",
+            "designation",
+            "employment_type",
+            "reporting_manager",
+            "user",
+        )
+
+        if membership.role == "manager":
+
+            queryset = queryset.filter(
+                reporting_manager__user=self.request.user,
+                reporting_manager__company_id=membership.company_id
+            )
+
+        elif membership.role == "employee":
+
+            queryset = queryset.filter(
+                user=self.request.user
+            )
+
+        return queryset.order_by("first_name", "last_name")
+    
+    def perform_create(self, serializer):
+
+        company = self.company_membership.company
+
+        try:
+            with transaction.atomic():
+
+                employee = serializer.save(company=company)
+
+                EmployeeHistory.objects.create(
+                    employee=employee,
+                    change_type="joining",
+                    previous_data={},
+                    new_data={
+                        "employee_code": employee.employee_code,
+                        "department_id": str(employee.department_id),
+                        "designation_id": str(employee.designation_id),
+                        "employment_type_id": str(
+                            employee.employment_type_id
+                        ),
+                        "employment_status": employee.employment_status,
+                    },
+                    effective_date=employee.joining_date,
+                    remarks="Employee record created.",
+                    changed_by=self.request.user,
+                )
+
+        except IntegrityError:
+
+            raise ValidationError({
+                "detail": (
+                    "Unable to create employee due to "
+                    "a database constraint."
+                )
+            })
+
+class EmployeeDetailUpdateView(generics.RetrieveUpdateAPIView):
+
+    permission_classes = [
+        IsAuthenticated,
+        EmployeePermission,
+    ]
+
+    lookup_url_kwarg = "employee_id"
+
+    def get_serializer_class(self):
+
+        if self.company_membership.role in [
+            "company_admin",
+            "hr_manager",
+        ]:
+            return EmployeeSerializer
+
+        return EmployeeBasicSerializer
+
+    def get_serializer_context(self):
+
+        context = super().get_serializer_context()
+
+        context["company"] = self.company_membership.company
+
+        return context
+
+    def get_queryset(self):
+
+        membership = self.company_membership
+
+        queryset = Employee.objects.filter(
+            company_id=membership.company_id
+        ).select_related(
+            "company",
+            "department",
+            "designation",
+            "employment_type",
+            "reporting_manager",
+            "user",
+        )
+
+        if membership.role == "manager":
+
+            queryset = queryset.filter(
+                reporting_manager__user=self.request.user,
+                reporting_manager__company_id=membership.company_id
+            )
+
+        elif membership.role == "employee":
+
+            queryset = queryset.filter(
+                user=self.request.user
+            )
+
+        return queryset
+    
+    def perform_update(self, serializer):
+
+        tracked_fields = {
+            "department_id": "transfer",
+            "designation_id": "designation",
+            "employment_type_id": "employment_type",
+            "reporting_manager_id": "manager",
+            "confirmation_date": "confirmation",
+        }
+
+        try:
+            with transaction.atomic():
+
+                employee = serializer.instance
+
+                previous_data = {
+                    field: getattr(employee, field)
+                    for field in tracked_fields
+                }
+
+                employee = serializer.save()
+
+                for field, change_type in tracked_fields.items():
+
+                    old_value = previous_data[field]
+                    new_value = getattr(employee, field)
+
+                    if old_value != new_value:
+
+                        EmployeeHistory.objects.create(
+                            employee=employee,
+                            change_type=change_type,
+                            previous_data={
+                                field: str(old_value)
+                                if old_value is not None else None
+                            },
+                            new_data={
+                                field: str(new_value)
+                                if new_value is not None else None
+                            },
+                            effective_date=timezone.localdate(),
+                            remarks="Employee record updated.",
+                            changed_by=self.request.user,
+                        )
+
+        except IntegrityError:
+
+            raise ValidationError({
+                "detail": (
+                    "Unable to update employee due to "
+                    "a database constraint."
+                )
+            })
+
+class EmployeeStatusView(generics.GenericAPIView):
+
+    serializer_class = EmployeeSerializer
+
+    permission_classes = [
+        IsAuthenticated,
+        EmployeePermission,
+    ]
+
+    lookup_url_kwarg = "employee_id"
+
+    def get_queryset(self):
+
+        return Employee.objects.filter(
+            company_id=self.company_membership.company_id
+        )
+
+    def patch(self, request, *args, **kwargs):
+
+        new_status = request.data.get("employment_status")
+
+        if new_status not in Employee.EmploymentStatus.values:
+            raise ValidationError({
+                "employment_status": "Invalid employment status."
+            })
+
+        with transaction.atomic():
+
+            employee = self.get_queryset().select_for_update().get(
+                pk=self.get_object().pk
+            )
+
+            previous_status = employee.employment_status
+
+            if previous_status == new_status:
+                return Response({
+                    "message": "Employment status is already set.",
+                    "employment_status": new_status,
+                })
+
+            employee.employment_status = new_status
+
+            employee.save(
+                update_fields=["employment_status", "updated_at"]
+            )
+
+            EmployeeHistory.objects.create(
+                employee=employee,
+                change_type="status",
+                previous_data={
+                    "employment_status": previous_status
+                },
+                new_data={
+                    "employment_status": new_status
+                },
+                effective_date=timezone.localdate(),
+                remarks="Employment status updated.",
+                changed_by=request.user,
+            )
+
+        return Response(
+            {
+                "message": "Employment status updated successfully.",
+                "employment_status": employee.employment_status,
             },
             status=status.HTTP_200_OK
         )
