@@ -24,7 +24,12 @@ from .permissions import (
     EmployeeMasterDataPermission,
     EmployeePermission,
 )
-from employees.models import Employee
+
+from employees.models import EmployeeAddress
+
+from employees.serializers import EmployeeAddressSerializer
+
+from employees.permissions import EmployeeSensitiveDataPermission
 
 
 class DesignationListCreateView(generics.ListCreateAPIView):
@@ -620,3 +625,90 @@ class EmployeeStatusView(generics.GenericAPIView):
             },
             status=status.HTTP_200_OK
         )
+
+
+class EmployeeAddressListCreateView(generics.ListCreateAPIView):
+    serializer_class = EmployeeAddressSerializer
+    permission_classes = [
+        IsAuthenticated,
+        EmployeeSensitiveDataPermission
+    ]
+
+    def get_employee(self):
+        from django.shortcuts import get_object_or_404
+
+        return get_object_or_404(
+            Employee,
+            id=self.kwargs["employee_id"],
+            company_id=self.company_membership.company_id
+        )
+
+    def get_queryset(self):
+        return EmployeeAddress.objects.filter(
+            employee=self.get_employee()
+        ).order_by("address_type")
+
+    def perform_create(self, serializer):
+        employee = self.get_employee()
+
+        address_type = serializer.validated_data["address_type"]
+
+        if EmployeeAddress.objects.filter(
+            employee=employee,
+            address_type=address_type
+        ).exists():
+            raise ValidationError({
+                "address_type": "This address type already exists."
+            })
+
+        try:
+            with transaction.atomic():
+                serializer.save(employee=employee)
+
+        except IntegrityError:
+            raise ValidationError({
+                "address_type": "Unable to create duplicate address."
+            })
+
+
+class EmployeeAddressDetailUpdateView(
+    generics.RetrieveUpdateAPIView
+):
+    serializer_class = EmployeeAddressSerializer
+    permission_classes = [
+        IsAuthenticated,
+        EmployeeSensitiveDataPermission
+    ]
+
+    lookup_url_kwarg = "address_id"
+
+    def get_queryset(self):
+        return EmployeeAddress.objects.filter(
+            employee_id=self.kwargs["employee_id"],
+            employee__company_id=self.company_membership.company_id
+        )
+
+    def perform_update(self, serializer):
+        address = serializer.instance
+
+        address_type = serializer.validated_data.get(
+            "address_type",
+            address.address_type
+        )
+
+        if EmployeeAddress.objects.filter(
+            employee=address.employee,
+            address_type=address_type
+        ).exclude(pk=address.pk).exists():
+            raise ValidationError({
+                "address_type": "This address type already exists."
+            })
+
+        try:
+            with transaction.atomic():
+                serializer.save()
+
+        except IntegrityError:
+            raise ValidationError({
+                "address_type": "Unable to update duplicate address."
+            })

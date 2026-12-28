@@ -12,6 +12,11 @@ from .views import (
     EmployeeStatusView,
 )
 
+from employees.views import (
+    EmployeeAddressListCreateView,
+    EmployeeAddressDetailUpdateView,
+)
+
 
 urlpatterns = [
     path(
@@ -63,5 +68,15 @@ urlpatterns = [
         EmployeeStatusView.as_view(),
         name="employee-status",
     ),
+    path(
+        "<uuid:company_id>/employees/<uuid:employee_id>/addresses/",
+        EmployeeAddressListCreateView.as_view(),
+        name="employee-address-list-create"
+    ),
 
+    path(
+        "<uuid:company_id>/employees/<uuid:employee_id>/addresses/<uuid:address_id>/",
+        EmployeeAddressDetailUpdateView.as_view(),
+        name="employee-address-detail-update"
+    ),
 ]

@@ -16,6 +16,7 @@ from employees.models import (
     EmploymentType,
     Employee,
     EmployeeHistory,
+    EmployeeAddress,
 )
 
 User = get_user_model()
@@ -1441,6 +1442,316 @@ class EmployeeAPITestCase(APITestCase):
         user = get_user_model().objects.create_superuser(
             username="platform_test_admin",
             email="platform@example.com",
+            password="TestPassword123!"
+        )
+
+        self.client.force_authenticate(user=user)
+
+        response = self.client.get(self.list_url)
+        self.assertEqual(response.status_code, 403)
+
+
+class EmployeeAddressAPITestCase(APITestCase):
+
+    def setUp(self):
+        User = get_user_model()
+
+        self.company = Company.objects.create(
+            name="Address Test Company",
+            email="addresscompany@example.com"
+        )
+
+        self.admin = User.objects.create_user(
+            username="address_admin",
+            email="addressadmin@example.com",
+            password="TestPassword123!"
+        )
+
+        self.membership = CompanyMembership.objects.create(
+            company=self.company,
+            user=self.admin,
+            role="company_admin",
+            is_active=True
+        )
+
+        self.department = Department.objects.create(
+            company=self.company,
+            name="IT",
+            code="IT"
+        )
+
+        self.designation = Designation.objects.create(
+            company=self.company,
+            name="Software Engineer",
+            code="SE"
+        )
+
+        self.employment_type = EmploymentType.objects.create(
+            company=self.company,
+            name="Permanent",
+            code="PERM"
+        )
+
+        self.employee = Employee.objects.create(
+            company=self.company,
+            employee_code="EMP001",
+            first_name="Rahul",
+            department=self.department,
+            designation=self.designation,
+            employment_type=self.employment_type,
+            joining_date=date(2026, 1, 1)
+        )
+
+        self.address = EmployeeAddress.objects.create(
+            employee=self.employee,
+            address_type="current",
+            address_line_1="Test Address",
+            city="Pune",
+            state="Maharashtra",
+            postal_code="411001",
+            country="India"
+        )
+
+        self.list_url = (
+            f"/api/v1/companies/{self.company.id}/"
+            f"employees/{self.employee.id}/addresses/"
+        )
+
+        self.detail_url = (
+            f"{self.list_url}{self.address.id}/"
+        )
+
+        self.payload = {
+            "address_type": "permanent",
+            "address_line_1": "Permanent Test Address",
+            "city": "Nagpur",
+            "state": "Maharashtra",
+            "postal_code": "440015",
+            "country": "India"
+        }
+
+        self.client.force_authenticate(user=self.admin)
+
+    def test_address_list(self):
+        response = self.client.get(self.list_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+
+    def test_address_create(self):
+        response = self.client.post(
+            self.list_url, self.payload, format="json"
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(
+            EmployeeAddress.objects.filter(
+                employee=self.employee
+            ).count(), 2
+        )
+
+    def test_address_detail(self):
+        response = self.client.get(self.detail_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["city"], "Pune")
+
+    def test_address_update(self):
+        response = self.client.patch(
+            self.detail_url,
+            {"city": "Mumbai"},
+            format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.address.refresh_from_db()
+        self.assertEqual(self.address.city, "Mumbai")
+
+    def test_duplicate_address_type(self):
+        payload = {
+            **self.payload,
+            "address_type": "current"
+        }
+
+        response = self.client.post(
+            self.list_url, payload, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_duplicate_address_type_update(self):
+        response = self.client.post(
+            self.list_url, self.payload, format="json"
+        )
+        self.assertEqual(response.status_code, 201)
+
+        response = self.client.patch(
+            self.detail_url,
+            {"address_type": "permanent"},
+            format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_invalid_address_type(self):
+        payload = {
+            **self.payload,
+            "address_type": "invalid"
+        }
+
+        response = self.client.post(
+            self.list_url, payload, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_empty_postal_code(self):
+        response = self.client.patch(
+            self.detail_url,
+            {"postal_code": ""},
+            format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_hr_manager_access(self):
+        self.membership.role = "hr_manager"
+        self.membership.save()
+
+        response = self.client.get(self.list_url)
+        self.assertEqual(response.status_code, 200)
+
+        response = self.client.post(
+            self.list_url, self.payload, format="json"
+        )
+        self.assertEqual(response.status_code, 201)
+
+    def test_manager_access_denied(self):
+        self.membership.role = "manager"
+        self.membership.save()
+
+        self.assertEqual(
+            self.client.get(self.list_url).status_code, 403
+        )
+
+        self.assertEqual(
+            self.client.get(self.detail_url).status_code, 403
+        )
+
+    def test_employee_access_denied(self):
+        self.membership.role = "employee"
+        self.membership.save()
+
+        self.employee.user = self.admin
+        self.employee.save()
+
+        self.assertEqual(
+            self.client.get(self.list_url).status_code, 403
+        )
+
+        self.assertEqual(
+            self.client.patch(
+                self.detail_url,
+                {"city": "Mumbai"},
+                format="json"
+            ).status_code, 403
+        )
+
+    def test_unauthenticated_access(self):
+        self.client.force_authenticate(user=None)
+        response = self.client.get(self.list_url)
+        self.assertEqual(response.status_code, 401)
+
+    def test_inactive_membership(self):
+        self.membership.is_active = False
+        self.membership.save()
+
+        response = self.client.get(self.list_url)
+        self.assertEqual(response.status_code, 403)
+
+    def test_inactive_company(self):
+        self.company.is_active = False
+        self.company.save()
+
+        response = self.client.get(self.list_url)
+        self.assertEqual(response.status_code, 403)
+
+    def test_unauthorized_company(self):
+        company = Company.objects.create(
+            name="Unauthorized Company",
+            email="unauthorized@example.com"
+        )
+
+        url = (
+            f"/api/v1/companies/{company.id}/"
+            f"employees/{self.employee.id}/addresses/"
+        )
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 403)
+
+    def test_cross_company_address_access(self):
+        company = Company.objects.create(
+            name="Other Address Company",
+            email="otheraddress@example.com"
+        )
+
+        CompanyMembership.objects.create(
+            company=company,
+            user=self.admin,
+            role="company_admin",
+            is_active=True
+        )
+
+        url = (
+            f"/api/v1/companies/{company.id}/"
+            f"employees/{self.employee.id}/addresses/"
+        )
+
+        self.assertEqual(
+            self.client.get(url).status_code, 404
+        )
+
+        self.assertEqual(
+            self.client.get(
+                f"{url}{self.address.id}/"
+            ).status_code, 404
+        )
+
+        self.assertEqual(
+            self.client.patch(
+                f"{url}{self.address.id}/",
+                {"city": "Mumbai"},
+                format="json"
+            ).status_code, 404
+        )
+
+    def test_wrong_employee_address_access(self):
+        employee = Employee.objects.create(
+            company=self.company,
+            employee_code="EMP002",
+            first_name="Amit",
+            department=self.department,
+            designation=self.designation,
+            employment_type=self.employment_type,
+            joining_date=date(2026, 1, 1)
+        )
+
+        url = (
+            f"/api/v1/companies/{self.company.id}/"
+            f"employees/{employee.id}/addresses/"
+            f"{self.address.id}/"
+        )
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_address_delete_not_allowed(self):
+        response = self.client.delete(self.detail_url)
+        self.assertEqual(response.status_code, 405)
+
+        self.assertTrue(
+            EmployeeAddress.objects.filter(
+                pk=self.address.pk
+            ).exists()
+        )
+
+    def test_superadmin_access_denied(self):
+        user = get_user_model().objects.create_superuser(
+            username="address_superadmin",
+            email="addresssuperadmin@example.com",
             password="TestPassword123!"
         )
 
