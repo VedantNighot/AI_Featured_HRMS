@@ -17,6 +17,7 @@ from .views import (
     EmployeeBankDetailListCreateView,
     EmployeeBankDetailUpdateView,
     EmployeeBankDetailVerificationView,
+    EmployeeHistoryListView
 )
 
 from employees.views import (
@@ -132,5 +133,10 @@ urlpatterns = [
         "<uuid:company_id>/employees/<uuid:employee_id>/bank-details/<uuid:bank_detail_id>/verify/",
         EmployeeBankDetailVerificationView.as_view(),
         name="employee-bank-detail-verification"
+    ),
+    path(
+        "<uuid:company_id>/employees/<uuid:employee_id>/history/",
+        EmployeeHistoryListView.as_view(),
+        name="employee-history-list"
     ),
 ]

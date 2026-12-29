@@ -2316,3 +2316,167 @@ class EmployeeBankDetailAPITestCase(APITestCase):
         response = self.client.delete(self.detail_url)
 
         self.assertEqual(response.status_code, 405)
+
+class EmployeeHistoryAPITestCase(APITestCase):
+
+    def setUp(self):
+        EmployeeAPITestCase.setUp(self)
+
+        self.history_url = (
+            f"/api/v1/companies/{self.company.id}/"
+            f"employees/{self.employee.id}/history/"
+        )
+
+        EmployeeHistory.objects.filter(
+            employee=self.employee
+        ).delete()
+
+        self.joining_history = EmployeeHistory.objects.create(
+            employee=self.employee,
+            change_type="joining",
+            previous_data={},
+            new_data={"employment_status": "active"},
+            effective_date="2026-01-01",
+            changed_by=self.admin
+        )
+
+        self.status_history = EmployeeHistory.objects.create(
+            employee=self.employee,
+            change_type="status",
+            previous_data={"employment_status": "active"},
+            new_data={"employment_status": "probation"},
+            effective_date="2026-02-01",
+            changed_by=self.admin
+        )
+
+    def test_history_list(self):
+        response = self.client.get(self.history_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 2)
+
+    def test_history_ordering(self):
+        response = self.client.get(self.history_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data[0]["id"],
+            str(self.status_history.id)
+        )
+
+    def test_change_type_filter(self):
+        response = self.client.get(
+            self.history_url, {"change_type": "status"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]["change_type"], "status")
+
+    def test_invalid_change_type(self):
+        response = self.client.get(
+            self.history_url, {"change_type": "invalid"}
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_date_range_filter(self):
+        response = self.client.get(
+            self.history_url,
+            {
+                "from_date": "2026-02-01",
+                "to_date": "2026-02-01"
+            }
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]["change_type"], "status")
+
+    def test_date_range_exclusion(self):
+        response = self.client.get(
+            self.history_url,
+            {
+                "from_date": "2026-03-01",
+                "to_date": "2026-03-31"
+            }
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 0)
+
+    def test_invalid_date(self):
+        response = self.client.get(
+            self.history_url, {"from_date": "2026-13-45"}
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_invalid_date_range(self):
+        response = self.client.get(
+            self.history_url,
+            {
+                "from_date": "2026-03-01",
+                "to_date": "2026-01-01"
+            }
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_combined_filters(self):
+        response = self.client.get(
+            self.history_url,
+            {
+                "change_type": "status",
+                "from_date": "2026-02-01",
+                "to_date": "2026-02-28"
+            }
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]["change_type"], "status")
+
+    def test_hr_access(self):
+        user = EmployeeAPITestCase.create_role_user(
+            self, "history_hr", "hr_manager"
+        )
+        self.client.force_authenticate(user=user)
+        response = self.client.get(self.history_url)
+        self.assertEqual(response.status_code, 200)
+
+    def test_manager_access_denied(self):
+        user = EmployeeAPITestCase.create_role_user(
+            self, "history_manager", "manager"
+        )
+        self.client.force_authenticate(user=user)
+        response = self.client.get(self.history_url)
+        self.assertEqual(response.status_code, 403)
+
+    def test_employee_access_denied(self):
+        user = EmployeeAPITestCase.create_role_user(
+            self, "history_employee", "employee"
+        )
+        self.client.force_authenticate(user=user)
+        response = self.client.get(self.history_url)
+        self.assertEqual(response.status_code, 403)
+
+    def test_cross_company_access_denied(self):
+        url = (
+            f"/api/v1/companies/{self.other_company.id}/"
+            f"employees/{self.employee.id}/history/"
+        )
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 403)
+
+    def test_unauthenticated_access(self):
+        self.client.force_authenticate(user=None)
+        response = self.client.get(self.history_url)
+        self.assertEqual(response.status_code, 401)
+
+    def test_manual_creation_not_allowed(self):
+        response = self.client.post(
+            self.history_url, {}, format="json"
+        )
+        self.assertEqual(response.status_code, 405)
+
+    def test_manual_update_not_allowed(self):
+        response = self.client.patch(
+            self.history_url, {}, format="json"
+        )
+        self.assertEqual(response.status_code, 405)
+
+    def test_manual_delete_not_allowed(self):
+        response = self.client.delete(self.history_url)
+        self.assertEqual(response.status_code, 405)

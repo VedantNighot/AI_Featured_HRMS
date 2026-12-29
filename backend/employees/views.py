@@ -24,6 +24,7 @@ from .serializers import (
     EmployeeBasicSerializer,
     EmployeeDocumentSerializer,
     EmployeeBankDetailSerializer,
+    EmployeeHistorySerializer
 )
 
 from .permissions import (
@@ -43,7 +44,7 @@ from employees.serializers import (
 
 from rest_framework.parsers import MultiPartParser, FormParser
 from employees.permissions import EmployeeSensitiveDataPermission
-
+from django.utils.dateparse import parse_date
 
 class DesignationListCreateView(generics.ListCreateAPIView):
 
@@ -1089,3 +1090,84 @@ class EmployeeBankDetailVerificationView(generics.GenericAPIView):
         ])
 
         return Response(self.get_serializer(bank).data)
+
+class EmployeeHistoryListView(generics.ListAPIView):
+
+    serializer_class = EmployeeHistorySerializer
+
+    permission_classes = [
+        IsAuthenticated,
+        EmployeeSensitiveDataPermission
+    ]
+
+    def get_queryset(self):
+
+        employee = get_object_or_404(
+            Employee,
+            id=self.kwargs["employee_id"],
+            company_id=self.company_membership.company_id
+        )
+
+        queryset = EmployeeHistory.objects.filter(
+            employee=employee
+        ).select_related(
+            "employee",
+            "changed_by"
+        )
+
+        # Change type filter
+        change_type = self.request.query_params.get("change_type")
+
+        if change_type:
+            if change_type not in EmployeeHistory.ChangeType.values:
+                raise serializers.ValidationError({
+                    "change_type": "Invalid change type."
+                })
+
+            queryset = queryset.filter(change_type=change_type)
+
+        # Date range filters
+        from_date = self.request.query_params.get("from_date")
+        to_date = self.request.query_params.get("to_date")
+
+        def validate_date(value, field):
+            try:
+                parsed = parse_date(value)
+            except ValueError:
+                parsed = None
+
+            if parsed is None or parsed.isoformat() != value:
+                raise serializers.ValidationError({
+                    field: "Use a valid date in YYYY-MM-DD format."
+                })
+
+            return parsed
+
+        start = validate_date(
+            from_date, "from_date"
+        ) if from_date else None
+
+        end = validate_date(
+            to_date, "to_date"
+        ) if to_date else None
+
+        if start and end and start > end:
+            raise serializers.ValidationError({
+                "detail": "From date cannot be after to date."
+            })
+
+        if start:
+            queryset = queryset.filter(
+                effective_date__gte=start
+            )
+
+        if end:
+            queryset = queryset.filter(
+                effective_date__lte=end
+            )
+
+        return queryset.order_by(
+            "-effective_date",
+            "-created_at",
+            "-id"
+        )
