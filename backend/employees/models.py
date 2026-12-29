@@ -4,6 +4,7 @@ from companies.models import Company
 from django.conf import settings
 from departments.models import Department
 from .storage import PrivateDocumentStorage
+from .fields import EncryptedAccountNumberField
 
 class Designation(models.Model):
 
@@ -413,7 +414,7 @@ class EmployeeBankDetail(models.Model):
 
     branch_name = models.CharField(max_length=150, blank=True)
 
-    account_number = models.CharField(max_length=50)
+    account_number = EncryptedAccountNumberField(max_length=18)
 
     ifsc_code = models.CharField(max_length=11)
 

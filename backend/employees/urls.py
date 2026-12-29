@@ -14,6 +14,9 @@ from .views import (
     EmployeeDocumentDownloadView,
     EmployeeDocumentDetailUpdateView,
     EmployeeDocumentVerificationView,
+    EmployeeBankDetailListCreateView,
+    EmployeeBankDetailUpdateView,
+    EmployeeBankDetailVerificationView,
 )
 
 from employees.views import (
@@ -114,5 +117,20 @@ urlpatterns = [
         "<uuid:company_id>/employees/<uuid:employee_id>/documents/<uuid:document_id>/verify/",
         EmployeeDocumentVerificationView.as_view(),
         name="employee-document-verification"
+    ),
+    path(
+        "<uuid:company_id>/employees/<uuid:employee_id>/bank-details/",
+        EmployeeBankDetailListCreateView.as_view(),
+        name="employee-bank-detail-list-create"
+    ),
+    path(
+        "<uuid:company_id>/employees/<uuid:employee_id>/bank-details/<uuid:bank_detail_id>/",
+        EmployeeBankDetailUpdateView.as_view(),
+        name="employee-bank-detail-update"
+    ),
+    path(
+        "<uuid:company_id>/employees/<uuid:employee_id>/bank-details/<uuid:bank_detail_id>/verify/",
+        EmployeeBankDetailVerificationView.as_view(),
+        name="employee-bank-detail-verification"
     ),
 ]

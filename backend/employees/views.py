@@ -3,7 +3,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.http import FileResponse, Http404
 from pathlib import Path
-from rest_framework import generics, status
+from rest_framework import serializers, generics, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -14,6 +14,7 @@ from .models import (
     EmploymentType,
     EmployeeHistory,
     EmployeeDocument,
+    EmployeeBankDetail,
 )
 
 from .serializers import (
@@ -22,6 +23,7 @@ from .serializers import (
     EmployeeSerializer,
     EmployeeBasicSerializer,
     EmployeeDocumentSerializer,
+    EmployeeBankDetailSerializer,
 )
 
 from .permissions import (
@@ -977,3 +979,113 @@ class EmployeeDocumentVerificationView(generics.GenericAPIView):
         return Response(
             EmployeeDocumentSerializer(document).data
         )
+
+class EmployeeBankDetailListCreateView(generics.ListCreateAPIView):
+    serializer_class = EmployeeBankDetailSerializer
+    permission_classes = [
+        IsAuthenticated,
+        EmployeeSensitiveDataPermission
+    ]
+
+    def get_employee(self):
+        return get_object_or_404(
+            Employee,
+            id=self.kwargs["employee_id"],
+            company_id=self.company_membership.company_id
+        )
+
+    def get_queryset(self):
+        return EmployeeBankDetail.objects.filter(
+            employee=self.get_employee()
+        )
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        employee = get_object_or_404(
+            Employee.objects.select_for_update(),
+            id=self.kwargs["employee_id"],
+            company_id=self.company_membership.company_id
+        )
+
+        if EmployeeBankDetail.objects.filter(
+            employee=employee
+        ).exists():
+            raise serializers.ValidationError({
+                "detail": "Bank details already exist for this employee."
+            })
+
+        serializer.save(employee=employee)
+
+class EmployeeBankDetailUpdateView(generics.RetrieveUpdateAPIView):
+    serializer_class = EmployeeBankDetailSerializer
+    permission_classes = [
+        IsAuthenticated,
+        EmployeeSensitiveDataPermission
+    ]
+
+    lookup_url_kwarg = "bank_detail_id"
+
+    def get_queryset(self):
+        return EmployeeBankDetail.objects.filter(
+            employee_id=self.kwargs["employee_id"],
+            employee__company_id=self.company_membership.company_id
+        )
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        serializer.instance = get_object_or_404(
+            self.get_queryset().select_for_update(),
+            pk=serializer.instance.pk
+        )
+
+        serializer.save(
+            is_verified=False,
+            verified_by=None,
+            verified_at=None
+        )
+
+class EmployeeBankDetailVerificationView(generics.GenericAPIView):
+    serializer_class = EmployeeBankDetailSerializer
+
+    permission_classes = [
+        IsAuthenticated,
+        EmployeeSensitiveDataPermission
+    ]
+
+    @transaction.atomic
+    def patch(self, request, *args, **kwargs):
+
+        bank = get_object_or_404(
+            EmployeeBankDetail.objects.select_for_update(),
+            id=self.kwargs["bank_detail_id"],
+            employee_id=self.kwargs["employee_id"],
+            employee__company_id=self.company_membership.company_id
+        )
+
+        self.check_object_permissions(request, bank)
+
+        is_verified = request.data.get("is_verified")
+
+        if not isinstance(is_verified, bool):
+            return Response(
+                {"detail": "is_verified must be true or false."},
+                status=400
+            )
+
+        bank.is_verified = is_verified
+
+        if is_verified:
+            bank.verified_by = request.user
+            bank.verified_at = timezone.now()
+        else:
+            bank.verified_by = None
+            bank.verified_at = None
+
+        bank.save(update_fields=[
+            "is_verified",
+            "verified_by",
+            "verified_at",
+            "updated_at"
+        ])
+
+        return Response(self.get_serializer(bank).data)

@@ -1,7 +1,13 @@
-from django.test import TestCase
+from django.test import (
+    TestCase, 
+    override_settings,
+)
+
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 from rest_framework import status
+from django.db import connection
+from cryptography.fernet import Fernet
 
 from companies.models import Company, CompanyMembership
 from .models import Designation, EmploymentType
@@ -18,11 +24,13 @@ from employees.models import (
     EmployeeHistory,
     EmployeeAddress,
     EmergencyContact,
+    EmployeeBankDetail,
 )
 from tempfile import TemporaryDirectory
 from django.core.files.storage import FileSystemStorage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from employees.models import EmployeeDocument
+from django.conf import settings
 
 User = get_user_model()
 
@@ -2108,3 +2116,203 @@ class EmployeeDocumentAPITestCase(APITestCase):
         )
 
         self.assertEqual(response.status_code, 403)
+
+@override_settings(
+    BANK_ACCOUNT_ENCRYPTION_KEY=Fernet.generate_key().decode()
+)
+class EmployeeBankDetailAPITestCase(APITestCase):
+
+    def setUp(self):
+        EmployeeAPITestCase.setUp(self)
+
+        self.bank_url = (
+            f"/api/v1/companies/{self.company.id}/"
+            f"employees/{self.employee.id}/bank-details/"
+        )
+
+        self.payload = {
+            "account_holder_name": "Test Employee",
+            "bank_name": "Test Bank",
+            "branch_name": "Pune",
+            "account_number": "123456789012",
+            "ifsc_code": "SBIN0001234",
+            "account_type": "savings"
+        }
+
+        self.bank = EmployeeBankDetail.objects.create(
+            employee=self.employee,
+            **self.payload
+        )
+
+        self.detail_url = f"{self.bank_url}{self.bank.id}/"
+        self.verify_url = f"{self.detail_url}verify/"
+
+    def test_bank_details_list(self):
+        response = self.client.get(self.bank_url)
+        self.assertEqual(response.status_code, 200)
+
+    def test_bank_details_detail(self):
+        response = self.client.get(self.detail_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("account_number", response.data)
+        self.assertEqual(
+            response.data["masked_account_number"],
+            "********9012"
+        )
+
+    def test_bank_details_create(self):
+        self.bank.delete()
+
+        response = self.client.post(
+            self.bank_url, self.payload, format="json"
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertNotIn("account_number", response.data)
+
+    def test_duplicate_bank_details(self):
+        response = self.client.post(
+            self.bank_url, self.payload, format="json"
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_bank_details_update(self):
+        response = self.client.patch(
+            self.detail_url,
+            {"bank_name": "HDFC Bank"},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.bank.refresh_from_db()
+        self.assertEqual(self.bank.bank_name, "HDFC Bank")
+
+    def test_account_number_encryption(self):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT account_number FROM "
+                "employees_employeebankdetail WHERE id = %s",
+                [self.bank.id.hex]
+            )
+            stored_value = cursor.fetchone()[0]
+
+        self.assertNotEqual(stored_value, "123456789012")
+
+        cipher = Fernet(
+            settings.BANK_ACCOUNT_ENCRYPTION_KEY
+        )
+
+        self.assertEqual(
+            cipher.decrypt(stored_value.encode()).decode(),
+            "123456789012"
+        )
+
+    def test_invalid_account_number(self):
+        response = self.client.patch(
+            self.detail_url,
+            {"account_number": "ABC123"},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_invalid_ifsc_code(self):
+        response = self.client.patch(
+            self.detail_url,
+            {"ifsc_code": "INVALID"},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_bank_verification(self):
+        response = self.client.patch(
+            self.verify_url,
+            {"is_verified": True},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.bank.refresh_from_db()
+
+        self.assertTrue(self.bank.is_verified)
+        self.assertIsNotNone(self.bank.verified_by)
+        self.assertIsNotNone(self.bank.verified_at)
+
+    def test_verification_reset_after_update(self):
+        self.client.patch(
+            self.verify_url,
+            {"is_verified": True},
+            format="json"
+        )
+
+        response = self.client.patch(
+            self.detail_url,
+            {"branch_name": "Mumbai"},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.bank.refresh_from_db()
+
+        self.assertFalse(self.bank.is_verified)
+        self.assertIsNone(self.bank.verified_by)
+        self.assertIsNone(self.bank.verified_at)
+
+    def test_invalid_verification_value(self):
+        response = self.client.patch(
+            self.verify_url,
+            {"is_verified": "true"},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_manager_cannot_access_bank_details(self):
+        manager = EmployeeAPITestCase.create_role_user(
+            self, "bank_manager", "manager"
+        )
+
+        self.client.force_authenticate(user=manager)
+
+        response = self.client.get(self.bank_url)
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_employee_cannot_access_bank_details(self):
+        employee_user = EmployeeAPITestCase.create_role_user(
+            self, "bank_employee", "employee"
+        )
+
+        self.client.force_authenticate(user=employee_user)
+
+        response = self.client.get(self.bank_url)
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_cross_company_access(self):
+        url = self.detail_url.replace(
+            str(self.company.id),
+            str(self.other_company.id),
+            1
+        )
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_unauthenticated_access(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.get(self.bank_url)
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_bank_details_delete_not_allowed(self):
+        response = self.client.delete(self.detail_url)
+
+        self.assertEqual(response.status_code, 405)
