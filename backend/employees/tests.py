@@ -19,6 +19,10 @@ from employees.models import (
     EmployeeAddress,
     EmergencyContact,
 )
+from tempfile import TemporaryDirectory
+from django.core.files.storage import FileSystemStorage
+from django.core.files.uploadedfile import SimpleUploadedFile
+from employees.models import EmployeeDocument
 
 User = get_user_model()
 
@@ -1867,3 +1871,240 @@ class EmergencyContactAPITestCase(EmployeeAPITestCase):
             self.contact_detail_url
         )
         self.assertEqual(response.status_code, 405)
+
+class EmployeeDocumentAPITestCase(APITestCase):
+
+    def setUp(self):
+        EmployeeAPITestCase.setUp(self)
+
+        self.temp_dir = TemporaryDirectory()
+        self.addCleanup(self.temp_dir.cleanup)
+
+        field = EmployeeDocument._meta.get_field("document_file")
+        original_storage = field.storage
+
+        field.storage = FileSystemStorage(
+            location=self.temp_dir.name
+        )
+
+        self.addCleanup(
+            setattr, field, "storage", original_storage
+        )
+
+        self.document_url = (
+            f"/api/v1/companies/{self.company.id}/"
+            f"employees/{self.employee.id}/documents/"
+        )
+
+        self.document = EmployeeDocument.objects.create(
+            employee=self.employee,
+            document_type="Identity Proof",
+            document_name="Test Document",
+            document_file=self.make_pdf()
+        )
+
+        self.detail_url = (
+            f"{self.document_url}{self.document.id}/"
+        )
+
+        self.download_url = f"{self.detail_url}download/"
+        self.verify_url = f"{self.detail_url}verify/"
+
+    def make_pdf(self, name="test.pdf"):
+        return SimpleUploadedFile(
+            name,
+            b"%PDF-1.4\nDummy test content\n%%EOF",
+            content_type="application/pdf"
+        )
+
+    def test_document_list(self):
+        response = self.client.get(self.document_url)
+        self.assertEqual(response.status_code, 200)
+
+    def test_document_detail(self):
+        response = self.client.get(self.detail_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("document_file", response.data)
+
+    def test_document_upload(self):
+        response = self.client.post(
+            self.document_url,
+            {
+                "document_type": "Identity Proof",
+                "document_name": "New Document",
+                "document_file": self.make_pdf("new.pdf")
+            },
+            format="multipart"
+        )
+        self.assertEqual(response.status_code, 201)
+
+    def test_document_download(self):
+        response = self.client.get(self.download_url)
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertIn(
+            "attachment",
+            response["Content-Disposition"]
+        )
+
+        content = b"".join(response.streaming_content)
+
+        self.assertTrue(content.startswith(b"%PDF-"))
+
+    def test_document_verification(self):
+        response = self.client.patch(
+            self.verify_url,
+            {"verification_status": "verified"},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.document.refresh_from_db()
+        self.assertEqual(
+            self.document.verification_status, "verified"
+        )
+        self.assertIsNotNone(self.document.verified_by)
+        self.assertIsNotNone(self.document.verified_at)
+
+    def test_invalid_verification_status(self):
+        response = self.client.patch(
+            self.verify_url,
+            {"verification_status": "approved"},
+            format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_unauthenticated_download(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.get(self.download_url)
+        self.assertEqual(response.status_code, 401)
+
+    def test_document_replacement(self):
+        old_name = self.document.document_file.name
+        storage = self.document.document_file.storage
+
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.patch(
+                self.detail_url,
+                {
+                    "document_file": self.make_pdf("replacement.pdf")
+                },
+                format="multipart"
+            )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.document.refresh_from_db()
+
+        self.assertFalse(storage.exists(old_name))
+        self.assertTrue(
+            storage.exists(self.document.document_file.name)
+        )
+
+    def test_invalid_file_extension(self):
+        response = self.client.post(
+            self.document_url,
+            {
+                "document_type": "Identity Proof",
+                "document_name": "Invalid Document",
+                "document_file": self.make_pdf("invalid.exe")
+            },
+            format="multipart"
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_invalid_pdf_content(self):
+        response = self.client.post(
+            self.document_url,
+            {
+                "document_type": "Identity Proof",
+                "document_name": "Invalid PDF",
+                "document_file": SimpleUploadedFile(
+                    "invalid.pdf",
+                    b"Invalid PDF content",
+                    content_type="application/pdf"
+                )
+            },
+            format="multipart"
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_verification_reset_after_update(self):
+        self.client.patch(
+            self.verify_url,
+            {"verification_status": "verified"},
+            format="json"
+        )
+
+        response = self.client.patch(
+            self.detail_url,
+            {"document_name": "Updated Document"},
+            format="multipart"
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.document.refresh_from_db()
+
+        self.assertEqual(
+            self.document.verification_status, "pending"
+        )
+        self.assertIsNone(self.document.verified_by)
+        self.assertIsNone(self.document.verified_at)
+
+    def test_document_delete_not_allowed(self):
+        response = self.client.delete(self.detail_url)
+        self.assertEqual(response.status_code, 405)
+
+    def test_manager_cannot_access_documents(self):
+        manager = EmployeeAPITestCase.create_role_user(
+            self, "document_manager", "manager"
+        )
+
+        self.client.force_authenticate(user=manager)
+
+        response = self.client.get(self.document_url)
+        self.assertEqual(response.status_code, 403)
+
+        response = self.client.get(self.download_url)
+        self.assertEqual(response.status_code, 403)
+
+    def test_employee_cannot_access_documents(self):
+        employee_user = EmployeeAPITestCase.create_role_user(
+            self, "document_employee", "employee"
+        )
+
+        self.client.force_authenticate(user=employee_user)
+
+        response = self.client.get(self.document_url)
+        self.assertEqual(response.status_code, 403)
+
+    def test_cross_company_document_access(self):
+        url = self.detail_url.replace(
+            str(self.company.id),
+            str(self.other_company.id),
+            1
+        )
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 403)
+
+    def test_manager_cannot_verify_document(self):
+        manager = EmployeeAPITestCase.create_role_user(
+            self, "verification_manager", "manager"
+        )
+
+        self.client.force_authenticate(user=manager)
+
+        response = self.client.patch(
+            self.verify_url,
+            {"verification_status": "verified"},
+            format="json"
+        )
+
+        self.assertEqual(response.status_code, 403)

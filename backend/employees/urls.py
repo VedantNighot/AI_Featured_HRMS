@@ -10,6 +10,10 @@ from .views import (
     EmployeeListCreateView,
     EmployeeDetailUpdateView,
     EmployeeStatusView,
+    EmployeeDocumentListCreateView,
+    EmployeeDocumentDownloadView,
+    EmployeeDocumentDetailUpdateView,
+    EmployeeDocumentVerificationView,
 )
 
 from employees.views import (
@@ -82,14 +86,33 @@ urlpatterns = [
         name="employee-address-detail-update"
     ),
     path(
-    "<uuid:company_id>/employees/<uuid:employee_id>/emergency-contacts/",
-    EmergencyContactListCreateView.as_view(),
-    name="emergency-contact-list-create"
-),
-
-path(
-    "<uuid:company_id>/employees/<uuid:employee_id>/emergency-contacts/<uuid:contact_id>/",
-    EmergencyContactDetailUpdateView.as_view(),
-    name="emergency-contact-detail-update"
-),
+        "<uuid:company_id>/employees/<uuid:employee_id>/emergency-contacts/",
+        EmergencyContactListCreateView.as_view(),
+        name="emergency-contact-list-create"
+    ),
+    path(
+        "<uuid:company_id>/employees/<uuid:employee_id>/emergency-contacts/<uuid:contact_id>/",
+        EmergencyContactDetailUpdateView.as_view(),
+        name="emergency-contact-detail-update"
+    ),
+    path(
+        "<uuid:company_id>/employees/<uuid:employee_id>/documents/",
+        EmployeeDocumentListCreateView.as_view(),
+        name="employee-document-list-create"
+    ),
+    path(
+        "<uuid:company_id>/employees/<uuid:employee_id>/documents/<uuid:document_id>/download/",
+        EmployeeDocumentDownloadView.as_view(),
+        name="employee-document-download"
+    ),
+    path(
+        "<uuid:company_id>/employees/<uuid:employee_id>/documents/<uuid:document_id>/",
+        EmployeeDocumentDetailUpdateView.as_view(),
+        name="employee-document-detail-update"
+    ),
+    path(
+        "<uuid:company_id>/employees/<uuid:employee_id>/documents/<uuid:document_id>/verify/",
+        EmployeeDocumentVerificationView.as_view(),
+        name="employee-document-verification"
+    ),
 ]

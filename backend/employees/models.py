@@ -3,7 +3,7 @@ from django.db import models
 from companies.models import Company
 from django.conf import settings
 from departments.models import Department
-
+from .storage import PrivateDocumentStorage
 
 class Designation(models.Model):
 
@@ -352,8 +352,9 @@ class EmployeeDocument(models.Model):
     document_name = models.CharField(max_length=150)
 
     document_file = models.FileField(
-        upload_to="employees/documents/"
-    )
+    upload_to="employees/documents/",
+    storage=PrivateDocumentStorage()
+)
 
     issue_date = models.DateField(null=True, blank=True)
 

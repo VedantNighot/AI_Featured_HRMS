@@ -28,3 +28,6 @@ build/
 # AI
 chroma_db/
 vector_store/
+
+# Private employee documents
+private_media/

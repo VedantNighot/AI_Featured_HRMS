@@ -1,7 +1,8 @@
 from django.shortcuts import get_object_or_404
 from django.db import IntegrityError, transaction
 from django.utils import timezone
-
+from django.http import FileResponse, Http404
+from pathlib import Path
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -12,6 +13,7 @@ from .models import (
     Employee,
     EmploymentType,
     EmployeeHistory,
+    EmployeeDocument,
 )
 
 from .serializers import (
@@ -19,6 +21,7 @@ from .serializers import (
     EmploymentTypeSerializer,
     EmployeeSerializer,
     EmployeeBasicSerializer,
+    EmployeeDocumentSerializer,
 )
 
 from .permissions import (
@@ -36,6 +39,7 @@ from employees.serializers import (
     EmergencyContactSerializer,
 )
 
+from rest_framework.parsers import MultiPartParser, FormParser
 from employees.permissions import EmployeeSensitiveDataPermission
 
 
@@ -810,3 +814,166 @@ class EmergencyContactDetailUpdateView(generics.RetrieveUpdateAPIView):
             )
 
         serializer.save()
+
+class EmployeeDocumentListCreateView(generics.ListCreateAPIView):
+
+    serializer_class = EmployeeDocumentSerializer
+
+    permission_classes = [
+        IsAuthenticated,
+        EmployeeSensitiveDataPermission
+    ]
+
+    parser_classes = [MultiPartParser, FormParser]
+
+    def get_employee(self):
+
+        return get_object_or_404(
+            Employee,
+            id=self.kwargs["employee_id"],
+            company_id=self.company_membership.company_id
+        )
+
+    def get_queryset(self):
+
+        return EmployeeDocument.objects.filter(
+            employee=self.get_employee()
+        ).order_by("-created_at")
+
+    def perform_create(self, serializer):
+
+        serializer.save(
+            employee=self.get_employee()
+        )
+
+class EmployeeDocumentDownloadView(generics.GenericAPIView):
+
+    permission_classes = [
+        IsAuthenticated,
+        EmployeeSensitiveDataPermission
+    ]
+
+    def get(self, request, *args, **kwargs):
+
+        document = get_object_or_404(
+            EmployeeDocument,
+            id=self.kwargs["document_id"],
+            employee_id=self.kwargs["employee_id"],
+            employee__company_id=self.company_membership.company_id
+        )
+
+        self.check_object_permissions(request, document)
+
+        if not document.document_file:
+            raise Http404("Document file not found.")
+
+        try:
+            file = document.document_file.open("rb")
+        except FileNotFoundError:
+            raise Http404("Document file not found.")
+
+        response = FileResponse(
+            file,
+            as_attachment=True,
+            filename=Path(document.document_file.name).name,
+            content_type="application/octet-stream"
+        )
+
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+
+        return response
+
+class EmployeeDocumentDetailUpdateView(
+    generics.RetrieveUpdateAPIView
+):
+
+    serializer_class = EmployeeDocumentSerializer
+
+    permission_classes = [
+        IsAuthenticated,
+        EmployeeSensitiveDataPermission
+    ]
+
+    parser_classes = [MultiPartParser, FormParser]
+
+    lookup_url_kwarg = "document_id"
+
+    def get_queryset(self):
+
+        return EmployeeDocument.objects.filter(
+            employee_id=self.kwargs["employee_id"],
+            employee__company_id=self.company_membership.company_id
+        )
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+
+        serializer.instance = get_object_or_404(
+            self.get_queryset().select_for_update(),
+            pk=serializer.instance.pk
+        )
+
+        old_name = serializer.instance.document_file.name
+        storage = serializer.instance.document_file.storage
+
+        document = serializer.save(
+            verification_status="pending",
+            verified_by=None,
+            verified_at=None
+        )
+
+        new_name = document.document_file.name
+
+        if old_name and old_name != new_name:
+            transaction.on_commit(
+                lambda: storage.delete(old_name),
+                robust=True
+            )
+
+class EmployeeDocumentVerificationView(generics.GenericAPIView):
+
+    permission_classes = [
+        IsAuthenticated,
+        EmployeeSensitiveDataPermission
+    ]
+
+    @transaction.atomic
+    def patch(self, request, *args, **kwargs):
+
+        document = get_object_or_404(
+            EmployeeDocument.objects.select_for_update(),
+            id=self.kwargs["document_id"],
+            employee_id=self.kwargs["employee_id"],
+            employee__company_id=self.company_membership.company_id
+        )
+
+        self.check_object_permissions(request, document)
+
+        status = request.data.get("verification_status")
+
+        if status not in ["pending", "verified", "rejected"]:
+            return Response(
+                {"detail": "Invalid verification status."},
+                status=400
+            )
+
+        document.verification_status = status
+
+        if status == "pending":
+            document.verified_by = None
+            document.verified_at = None
+        else:
+            document.verified_by = request.user
+            document.verified_at = timezone.now()
+
+        document.save(update_fields=[
+            "verification_status",
+            "verified_by",
+            "verified_at",
+            "updated_at"
+        ])
+
+        return Response(
+            EmployeeDocumentSerializer(document).data
+        )

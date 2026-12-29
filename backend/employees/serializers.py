@@ -14,6 +14,8 @@ from .models import (
     EmployeeHistory,
 )
 
+from PIL import Image
+
 
 class DesignationSerializer(serializers.ModelSerializer):
 
@@ -565,13 +567,10 @@ class EmployeeDocumentSerializer(serializers.ModelSerializer):
 
     def validate_document_file(self, value):
 
-        allowed_extensions = [
-            ".pdf", ".jpg", ".jpeg", ".png"
-        ]
+        allowed_extensions = (".pdf", ".jpg", ".jpeg", ".png")
+        filename = value.name.lower()
 
-        if not value.name.lower().endswith(
-            tuple(allowed_extensions)
-        ):
+        if not filename.endswith(allowed_extensions):
             raise serializers.ValidationError(
                 "Only PDF, JPG, JPEG and PNG files are allowed."
             )
@@ -580,6 +579,30 @@ class EmployeeDocumentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "File size cannot exceed 5 MB."
             )
+
+        try:
+            if filename.endswith(".pdf"):
+                if value.read(5) != b"%PDF-":
+                    raise ValueError("Invalid PDF header.")
+            else:
+                with Image.open(value) as image:
+                    expected_format = (
+                        "PNG" if filename.endswith(".png")
+                        else "JPEG"
+                    )
+
+                    if image.format != expected_format:
+                        raise ValueError("Invalid image format.")
+
+                    image.verify()
+
+        except Exception:
+            raise serializers.ValidationError(
+                "Invalid or corrupted document file."
+            )
+
+        finally:
+            value.seek(0)
 
         return value
 
