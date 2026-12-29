@@ -11,6 +11,8 @@ import CompanyProtectedRoute from "./routes/CompanyProtectedRoute";
 import CompanyLayout from "./layouuts/CompanyLayout";
 import Departments from "./pages/company/Departments";
 import DepartmentProtectedRoute from "./routes/DepartmentProtectedRoute";
+import Employees from "./pages/company/Employees";
+import EmployeeProtectedRoute from "./routes/EmployeeProtectedRoute";
 
 function App() {
     return (
@@ -58,7 +60,9 @@ function App() {
                         <Route element={<DepartmentProtectedRoute />}>
                             <Route path="departments" element={<Departments />} />
                         </Route>
-
+                        <Route element={<EmployeeProtectedRoute />}>
+                            <Route path="employees" element={<Employees />} />
+                        </Route>
                     </Route>
                 </Route>
 

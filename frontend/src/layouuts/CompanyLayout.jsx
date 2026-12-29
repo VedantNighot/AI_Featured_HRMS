@@ -41,7 +41,8 @@ const navigationGroups = [
             {
                 name: "Employees",
                 icon: Users,
-                path: "/company/employees"
+                path: "/company/employees",
+                ready: true
             },
             {
                 name: "Departments",
