@@ -16,6 +16,7 @@ import { useState, useEffect } from "react";
 import { useCompany } from "../../hooks/useCompany";
 import { getEmployees } from "../../services/employeeService";
 import EmployeeTable from "../../components/employees/EmployeeTable";
+import AddEmployeeModal from "../../components/employees/AddEmployeeModal";
 
 const Employees = () => {
     const { activeMembership } = useCompany();
@@ -25,7 +26,6 @@ const Employees = () => {
     const canManage = ["company_admin", "hr_manager"].includes(
         activeMembership?.role
     );
-
     // Employee States
     const [employees, setEmployees] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -38,6 +38,8 @@ const Employees = () => {
     const [statusFilter, setStatusFilter] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
     const [rowsPerPage, setRowsPerPage] = useState(10);
+    const [addModalOpen, setAddModalOpen] = useState(false);
+    const [refreshKey, setRefreshKey] = useState(0);
 
     // Fetch Employees
     useEffect(() => {
@@ -85,7 +87,7 @@ const Employees = () => {
         return () => {
             cancelled = true;
         };
-    }, [companyId]);
+    }, [companyId, refreshKey]);
 
     // Dynamic Department Options
     const departments = [
@@ -228,6 +230,8 @@ const Employees = () => {
         "dark:border-white/10 dark:bg-[#302C3F] " +
         "dark:text-gray-300";
 
+
+
     return (
         <div className="min-w-0 space-y-6">
 
@@ -250,16 +254,32 @@ const Employees = () => {
                     </div>
                 </div>
 
-                {canManage && (
-                    <button
-                        type="button"
-                        disabled
-                        className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-violet-700 px-4 py-2.5 text-sm font-medium text-white transition disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                        <Plus size={18} />
-                        Add Employee
-                    </button>
-                )}
+                {/* Add Employee Button */}
+{canManage && (
+    <button
+        type="button"
+        onClick={() => setAddModalOpen(true)}
+        disabled={!companyId}
+        className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-violet-700 px-4 py-2.5 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+    >
+        <Plus size={18} />
+        Add Employee
+    </button>
+)}
+
+{/* Add Employee Modal */}
+{canManage && addModalOpen && (
+    <AddEmployeeModal
+        open={addModalOpen}
+        companyId={companyId}
+        onClose={() => setAddModalOpen(false)}
+        onSuccess={() => {
+            setAddModalOpen(false);
+            setRefreshKey((previous) => previous + 1);
+            setCurrentPage(1);
+        }}
+    />
+)}
             </div>
 
             {/* Error Message */}

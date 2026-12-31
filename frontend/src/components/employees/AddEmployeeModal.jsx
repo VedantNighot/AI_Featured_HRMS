@@ -19,6 +19,7 @@ import {
     getDesignations,
     getEmploymentTypes,
     createEmployee,
+    updateEmployee,
 } from "../../services/employeeService";
 
 const initialForm = {
@@ -65,7 +66,9 @@ const AddEmployeeModal = ({
     onClose,
     onSuccess,
     companyId,
+    employeeToEdit = null,
 }) => {
+    const isEditMode = Boolean(employeeToEdit?.id);
     const [step, setStep] = useState(1);
     const [form, setForm] = useState({ ...initialForm });
 
@@ -85,7 +88,27 @@ const AddEmployeeModal = ({
         let cancelled = false;
 
         setStep(1);
-        setForm({ ...initialForm });
+        setForm(
+            employeeToEdit
+                ? {
+                    employee_code: employeeToEdit.employee_code || "",
+                    first_name: employeeToEdit.first_name || "",
+                    middle_name: employeeToEdit.middle_name || "",
+                    last_name: employeeToEdit.last_name || "",
+                    personal_email: employeeToEdit.personal_email || "",
+                    work_email: employeeToEdit.work_email || "",
+                    phone: employeeToEdit.phone || "",
+                    gender: employeeToEdit.gender || "",
+                    date_of_birth: employeeToEdit.date_of_birth || "",
+                    department: employeeToEdit.department || "",
+                    designation: employeeToEdit.designation || "",
+                    employment_type: employeeToEdit.employment_type || "",
+                    reporting_manager: employeeToEdit.reporting_manager || "",
+                    joining_date: employeeToEdit.joining_date || "",
+                    confirmation_date: employeeToEdit.confirmation_date || "",
+                }
+                : { ...initialForm }
+        );
         setError("");
         setLoading(true);
 
@@ -131,15 +154,16 @@ const AddEmployeeModal = ({
 
                 setEmploymentTypes(
                     employmentTypeData.filter((item) => item.is_active)
+
                 );
 
                 setEmployees(
-                    employeeData.filter((item) =>
-                        [
-                            "active",
-                            "probation",
-                            "notice_period",
-                        ].includes(item.employment_status)
+                    employeesData.filter(
+                        (employee) =>
+                            ["active", "probation", "notice_period"].includes(
+                                employee.employment_status
+                            ) &&
+                            employee.id !== employeeToEdit?.id
                     )
                 );
             } catch {
@@ -239,6 +263,12 @@ const AddEmployeeModal = ({
         ) {
             return "Confirmation date cannot be before joining date.";
         }
+        if (
+            isEditMode &&
+            form.reporting_manager === employeeToEdit.id
+        ) {
+            return "An employee cannot be their own reporting manager.";
+        }
 
         return "";
     };
@@ -310,17 +340,16 @@ const AddEmployeeModal = ({
                 typeof response === "string"
                     ? response
                     : response?.detail ||
-                      (response
-                          ? Object.entries(response)
-                                .map(([field, value]) =>
-                                    `${field.replaceAll("_", " ")}: ${
-                                        Array.isArray(value)
-                                            ? value.join(", ")
-                                            : String(value)
-                                    }`
-                                )
-                                .join(" | ")
-                          : "Unable to create employee.");
+                    (response
+                        ? Object.entries(response)
+                            .map(([field, value]) =>
+                                `${field.replaceAll("_", " ")}: ${Array.isArray(value)
+                                    ? value.join(", ")
+                                    : String(value)
+                                }`
+                            )
+                            .join(" | ")
+                        : "Unable to create employee.");
 
             setError(message);
             setSubmitting(false);
@@ -418,11 +447,10 @@ const AddEmployeeModal = ({
                             return (
                                 <div
                                     key={item.title}
-                                    className={`flex items-center justify-center gap-2 rounded-xl px-2 py-3 text-xs font-medium sm:text-sm ${
-                                        step >= number
-                                            ? "bg-violet-500/10 text-violet-600 dark:text-violet-400"
-                                            : "bg-gray-100 text-gray-500 dark:bg-white/5 dark:text-gray-400"
-                                    }`}
+                                    className={`flex items-center justify-center gap-2 rounded-xl px-2 py-3 text-xs font-medium sm:text-sm ${step >= number
+                                        ? "bg-violet-500/10 text-violet-600 dark:text-violet-400"
+                                        : "bg-gray-100 text-gray-500 dark:bg-white/5 dark:text-gray-400"
+                                        }`}
                                 >
                                     {step > number ? (
                                         <Check size={17} />

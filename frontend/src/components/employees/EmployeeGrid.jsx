@@ -6,6 +6,7 @@ import {
     BriefcaseBusiness,
     Clock,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 const statusStyles = {
     active: "bg-emerald-500/10 text-emerald-500",
@@ -15,11 +16,11 @@ const statusStyles = {
     resigned: "bg-gray-500/10 text-gray-500",
     terminated: "bg-red-500/10 text-red-500",
 };
-
 const EmployeeGrid = ({
     employees = [],
     canManage = false,
 }) => {
+    const navigate = useNavigate();
     if (employees.length === 0) {
         return (
             <div className="flex flex-col items-center rounded-2xl border border-gray-200/70 bg-white py-16 dark:border-white/5 dark:bg-[#272433]">
@@ -32,7 +33,9 @@ const EmployeeGrid = ({
         );
     }
 
+
     return (
+
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {employees.map((employee) => (
                 <div
@@ -47,10 +50,9 @@ const EmployeeGrid = ({
                         </div>
 
                         <span
-                            className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${
-                                statusStyles[employee.employment_status] ||
+                            className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${statusStyles[employee.employment_status] ||
                                 "bg-gray-500/10 text-gray-500"
-                            }`}
+                                }`}
                         >
                             {employee.employment_status?.replaceAll("_", " ")}
                         </span>
@@ -106,8 +108,10 @@ const EmployeeGrid = ({
                     <div className="mt-4 flex items-center gap-2">
                         <button
                             type="button"
-                            disabled
-                            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-violet-500/10 px-3 py-2.5 text-sm font-medium text-violet-600 disabled:cursor-not-allowed disabled:opacity-60 dark:text-violet-400"
+                            onClick={() =>
+                                navigate(`/company/employees/${employee.id}`)
+                            }
+                            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-violet-500/10 px-3 py-2.5 text-sm font-medium text-violet-600 transition hover:bg-violet-500/20 dark:text-violet-400"
                         >
                             <Eye size={17} />
                             View Profile

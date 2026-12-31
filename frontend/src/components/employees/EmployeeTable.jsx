@@ -1,4 +1,5 @@
 import { Eye, Pencil, Users } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 const statusStyles = {
     active: "bg-emerald-500/10 text-emerald-500",
@@ -10,6 +11,7 @@ const statusStyles = {
 };
 
 const EmployeeTable = ({ employees = [], canManage = false }) => {
+    const navigate = useNavigate();
     return (
         <div className="overflow-hidden rounded-2xl border border-gray-200/70 bg-white shadow-sm dark:border-white/5 dark:bg-[#272433]">
 
@@ -37,12 +39,12 @@ const EmployeeTable = ({ employees = [], canManage = false }) => {
                                     <th
                                         key={heading}
                                         className={`px-3 py-4 ${heading === "Employee"
-                                                ? "w-[25%]"
-                                                : heading === "Actions"
-                                                    ? "w-[90px]"
-                                                    : heading === "Status"
-                                                        ? "w-[14%]"
-                                                        : ""
+                                            ? "w-[25%]"
+                                            : heading === "Actions"
+                                                ? "w-[90px]"
+                                                : heading === "Status"
+                                                    ? "w-[14%]"
+                                                    : ""
                                             }`}
                                     >
                                         {heading}
@@ -99,11 +101,14 @@ const EmployeeTable = ({ employees = [], canManage = false }) => {
                                         <div className="flex items-center gap-2">
                                             <button
                                                 type="button"
-                                                disabled
-                                                title="View employee — Coming soon"
-                                                className="rounded-lg p-2 text-violet-500 disabled:opacity-50"
+                                                title="View Employee"
+                                                aria-label="View Employee"
+                                                onClick={() =>
+                                                    navigate(`/company/employees/${employee.id}`)
+                                                }
+                                                className="rounded-lg p-2 text-blue-500 transition hover:bg-blue-500/10"
                                             >
-                                                <Eye size={17} />
+                                                <Eye size={18} />
                                             </button>
 
                                             {canManage && (

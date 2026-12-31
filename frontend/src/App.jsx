@@ -13,6 +13,8 @@ import Departments from "./pages/company/Departments";
 import DepartmentProtectedRoute from "./routes/DepartmentProtectedRoute";
 import Employees from "./pages/company/Employees";
 import EmployeeProtectedRoute from "./routes/EmployeeProtectedRoute";
+import EmployeeProfile from "./pages/company/EmployeeProfile";
+
 
 function App() {
     return (
@@ -63,6 +65,14 @@ function App() {
                         <Route element={<EmployeeProtectedRoute />}>
                             <Route path="employees" element={<Employees />} />
                         </Route>
+                        <Route
+                            path="employees/:employeeId"
+                            element={
+                                <EmployeeProtectedRoute>
+                                    <EmployeeProfile />
+                                </EmployeeProtectedRoute>
+                            }
+                        />
                     </Route>
                 </Route>
 
