@@ -63,16 +63,13 @@ function App() {
                             <Route path="departments" element={<Departments />} />
                         </Route>
                         <Route element={<EmployeeProtectedRoute />}>
-                            <Route path="employees" element={<Employees />} />
-                        </Route>
-                        <Route
-                            path="employees/:employeeId"
-                            element={
-                                <EmployeeProtectedRoute>
-                                    <EmployeeProfile />
-                                </EmployeeProtectedRoute>
-                            }
-                        />
+    <Route path="employees" element={<Employees />} />
+
+    <Route
+        path="employees/:employeeId"
+        element={<EmployeeProfile />}
+    />
+</Route>
                     </Route>
                 </Route>
 

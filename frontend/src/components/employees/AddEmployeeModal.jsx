@@ -80,6 +80,7 @@ const AddEmployeeModal = ({
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
+    const [masterDataError, setMasterDataError] = useState(false);
 
     // Fetch company-specific master data
     useEffect(() => {
@@ -111,6 +112,7 @@ const AddEmployeeModal = ({
         );
         setError("");
         setLoading(true);
+        setMasterDataError(false);
 
         setDepartments([]);
         setDesignations([]);
@@ -145,30 +147,47 @@ const AddEmployeeModal = ({
                 if (cancelled) return;
 
                 setDepartments(
-                    departmentData.filter((item) => item.is_active)
+                    departmentData.filter(
+                        (item) =>
+                            item.is_active ||
+                            item.id === employeeToEdit?.department
+                    )
                 );
 
                 setDesignations(
-                    designationData.filter((item) => item.is_active)
+                    designationData.filter(
+                        (item) =>
+                            item.is_active ||
+                            item.id === employeeToEdit?.designation
+                    )
                 );
 
                 setEmploymentTypes(
-                    employmentTypeData.filter((item) => item.is_active)
-
+                    employmentTypeData.filter(
+                        (item) =>
+                            item.is_active ||
+                            item.id === employeeToEdit?.employment_type
+                    )
                 );
 
                 setEmployees(
-                    employeesData.filter(
+                    employeeData.filter(
                         (employee) =>
-                            ["active", "probation", "notice_period"].includes(
-                                employee.employment_status
-                            ) &&
-                            employee.id !== employeeToEdit?.id
+                            employee.id !== employeeToEdit?.id &&
+                            (
+                                ["active", "probation", "notice_period"].includes(
+                                    employee.employment_status
+                                ) ||
+                                employee.id === employeeToEdit?.reporting_manager
+                            )
                     )
                 );
             } catch {
                 if (!cancelled) {
-                    setError("Unable to load employee master data.");
+                    setMasterDataError(true);
+                    setError(
+                        "Unable to load employee master data. Please close and reopen the form."
+                    );
                 }
             } finally {
                 if (!cancelled) {
@@ -182,7 +201,7 @@ const AddEmployeeModal = ({
         return () => {
             cancelled = true;
         };
-    }, [open, companyId]);
+    }, [open, companyId, employeeToEdit]);
 
     // Update form fields
     const handleChange = (e) => {
@@ -297,7 +316,7 @@ const AddEmployeeModal = ({
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (loading || submitting || !companyId) return;
+        if (loading || submitting || masterDataError || !companyId) return;
 
         if (step !== 3) {
             handleNext();
@@ -329,10 +348,38 @@ const AddEmployeeModal = ({
             reporting_manager: form.reporting_manager || null,
         };
 
+        if (isEditMode) {
+            Object.keys(payload).forEach((key) => {
+                if (
+                    (payload[key] ?? "") ===
+                    (employeeToEdit[key] ?? "")
+                ) {
+                    delete payload[key];
+                }
+            });
+
+            if (Object.keys(payload).length === 0) {
+                setSubmitting(false);
+                toast("No changes detected.");
+                return;
+            }
+        }
+
         let employee;
 
         try {
-            employee = await createEmployee(companyId, payload);
+            if (isEditMode) {
+                employee = await updateEmployee(
+                    companyId,
+                    employeeToEdit.id,
+                    payload
+                );
+            } else {
+                employee = await createEmployee(
+                    companyId,
+                    payload
+                );
+            }
         } catch (err) {
             const response = err.response?.data;
 
@@ -349,7 +396,9 @@ const AddEmployeeModal = ({
                                 }`
                             )
                             .join(" | ")
-                        : "Unable to create employee.");
+                        : isEditMode
+                            ? "Unable to update employee."
+                            : "Unable to create employee.");
 
             setError(message);
             setSubmitting(false);
@@ -357,7 +406,11 @@ const AddEmployeeModal = ({
         }
 
         setSubmitting(false);
-        toast.success("Employee created successfully.");
+        toast.success(
+            isEditMode
+                ? "Employee updated successfully."
+                : "Employee created successfully."
+        );
         onClose?.();
         onSuccess?.(employee);
     };
@@ -417,11 +470,13 @@ const AddEmployeeModal = ({
                                 id="add-employee-title"
                                 className="text-xl font-semibold text-gray-900 dark:text-white"
                             >
-                                Add Employee
+                                {isEditMode ? "Edit Employee" : "Add Employee"}
                             </h2>
 
                             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                                Create a new employee record.
+                                {isEditMode
+                                    ? "Update employee personal and employment information."
+                                    : "Add a new employee to your organization."}
                             </p>
                         </div>
                     </div>
@@ -583,8 +638,10 @@ const AddEmployeeModal = ({
                                                         <option
                                                             key={item.id}
                                                             value={item.id}
+                                                            disabled={!item.is_active}
                                                         >
                                                             {item.name}
+                                                            {!item.is_active && " (Inactive)"}
                                                         </option>
                                                     ))}
                                                 </select>
@@ -606,8 +663,10 @@ const AddEmployeeModal = ({
                                                         <option
                                                             key={item.id}
                                                             value={item.id}
+                                                            disabled={!item.is_active}
                                                         >
                                                             {item.name}
+                                                            {!item.is_active && " (Inactive)"}
                                                         </option>
                                                     ))}
                                                 </select>
@@ -629,8 +688,10 @@ const AddEmployeeModal = ({
                                                         <option
                                                             key={item.id}
                                                             value={item.id}
+                                                            disabled={!item.is_active}
                                                         >
                                                             {item.name}
+                                                            {!item.is_active && " (Inactive)"}
                                                         </option>
                                                     ))}
                                                 </select>
@@ -647,16 +708,26 @@ const AddEmployeeModal = ({
                                                         No Reporting Manager
                                                     </option>
 
-                                                    {employees.map((employee) => (
-                                                        <option
-                                                            key={employee.id}
-                                                            value={employee.id}
-                                                        >
-                                                            {employee.full_name}
-                                                            {" - "}
-                                                            {employee.employee_code}
-                                                        </option>
-                                                    ))}
+                                                    {employees.map((employee) => {
+                                                        const isEligible = [
+                                                            "active",
+                                                            "probation",
+                                                            "notice_period",
+                                                        ].includes(employee.employment_status);
+
+                                                        return (
+                                                            <option
+                                                                key={employee.id}
+                                                                value={employee.id}
+                                                                disabled={!isEligible}
+                                                            >
+                                                                {employee.full_name}
+                                                                {" - "}
+                                                                {employee.employee_code}
+                                                                {!isEligible && " (Inactive)"}
+                                                            </option>
+                                                        );
+                                                    })}
                                                 </select>
                                             </Field>
 
@@ -693,7 +764,9 @@ const AddEmployeeModal = ({
                                         </h3>
 
                                         <p className="text-sm text-gray-500 dark:text-gray-400">
-                                            Verify all information before creating the employee.
+                                            {isEditMode
+                                                ? "Verify all information before updating the employee."
+                                                : "Verify all information before creating the employee."}
                                         </p>
 
                                         <div className="grid grid-cols-1 gap-4 rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-white/5 dark:bg-white/5 sm:grid-cols-2">
@@ -734,7 +807,7 @@ const AddEmployeeModal = ({
 
                         <button
                             type="submit"
-                            disabled={loading || submitting}
+                            disabled={loading || submitting || masterDataError}
                             className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-violet-700 px-5 py-2.5 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {submitting ? (
@@ -743,12 +816,12 @@ const AddEmployeeModal = ({
                                         size={17}
                                         className="animate-spin"
                                     />
-                                    Creating...
+                                    {isEditMode ? "Updating..." : "Creating..."}
                                 </>
                             ) : step === 3 ? (
                                 <>
                                     <Check size={17} />
-                                    Create Employee
+                                    {isEditMode ? "Update Employee" : "Create Employee"}
                                 </>
                             ) : (
                                 <>

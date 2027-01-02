@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useLocation } from "react-router-dom";
 
 import {
     ArrowLeft,
@@ -17,6 +17,7 @@ import {
 
 import { useCompany } from "../../hooks/useCompany";
 import { getEmployee } from "../../services/employeeService";
+import AddEmployeeModal from "../../components/employees/AddEmployeeModal";
 
 const cardClass =
     "min-w-0 rounded-2xl border border-gray-200/70 bg-white p-5 shadow-sm dark:border-white/5 dark:bg-[#272433]";
@@ -88,6 +89,7 @@ const InformationCard = ({ title, icon: Icon, fields }) => (
 
 const EmployeeProfile = () => {
     const navigate = useNavigate();
+    const location = useLocation();
     const { employeeId } = useParams();
     const { activeMembership } = useCompany();
 
@@ -101,7 +103,7 @@ const EmployeeProfile = () => {
     const [activeTab, setActiveTab] = useState("overview");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-
+    const [editModalOpen, setEditModalOpen] = useState(false);
     const visibleTabs = tabs.filter(
         (tab) => !tab.sensitive || canManage
     );
@@ -111,6 +113,7 @@ const EmployeeProfile = () => {
         let cancelled = false;
 
         setEmployee(null);
+        setEditModalOpen(false);
         setActiveTab("overview");
         setError("");
         setLoading(true);
@@ -144,6 +147,29 @@ const EmployeeProfile = () => {
             cancelled = true;
         };
     }, [companyId, employeeId]);
+
+    useEffect(() => {
+        if (
+            location.state?.openEdit &&
+            employee?.id === employeeId &&
+            canManage &&
+            !loading
+        ) {
+            setEditModalOpen(true);
+
+            navigate(location.pathname, {
+                replace: true,
+                state: null,
+            });
+        }
+    }, [
+        location,
+        employee,
+        employeeId,
+        canManage,
+        loading,
+        navigate,
+    ]);
 
     const selectedTab = visibleTabs.some(
         (tab) => tab.id === activeTab
@@ -255,10 +281,9 @@ const EmployeeProfile = () => {
                             </p>
 
                             <span
-                                className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-medium capitalize ${
-                                    statusStyles[employee.employment_status] ||
+                                className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-medium capitalize ${statusStyles[employee.employment_status] ||
                                     "bg-gray-500/10 text-gray-500"
-                                }`}
+                                    }`}
                             >
                                 {formatText(employee.employment_status)}
                             </span>
@@ -268,7 +293,7 @@ const EmployeeProfile = () => {
                     {canManage && (
                         <button
                             type="button"
-                            disabled
+                            onClick={() => setEditModalOpen(true)}
                             className="flex shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-violet-700 px-4 py-2.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             <Pencil size={17} />
@@ -351,11 +376,10 @@ const EmployeeProfile = () => {
                                             ? "page"
                                             : undefined
                                     }
-                                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition ${
-                                        selectedTab === tab.id
-                                            ? "bg-violet-500/15 text-violet-500 dark:text-violet-400"
-                                            : "text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5"
-                                    }`}
+                                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition ${selectedTab === tab.id
+                                        ? "bg-violet-500/15 text-violet-500 dark:text-violet-400"
+                                        : "text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5"
+                                        }`}
                                 >
                                     <Icon size={18} className="shrink-0" />
                                     {tab.label}
@@ -429,6 +453,18 @@ const EmployeeProfile = () => {
 
                 </div>
             </div>
+            {canManage && editModalOpen && employee && (
+                <AddEmployeeModal
+                    open={editModalOpen}
+                    companyId={companyId}
+                    employeeToEdit={employee}
+                    onClose={() => setEditModalOpen(false)}
+                    onSuccess={(updatedEmployee) => {
+                        setEmployee(updatedEmployee);
+                        setEditModalOpen(false);
+                    }}
+                />
+            )}
         </div>
     );
 };

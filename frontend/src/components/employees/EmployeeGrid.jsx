@@ -120,10 +120,13 @@ const EmployeeGrid = ({
                         {canManage && (
                             <button
                                 type="button"
-                                disabled
+                                onClick={() =>
+                                    navigate(`/company/employees/${employee.id}`, {
+                                        state: { openEdit: true },
+                                    })
+                                }
                                 aria-label="Edit employee"
-                                className="rounded-xl border border-gray-200 p-2.5 text-violet-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10"
-                            >
+                                className="rounded-lg p-2 text-violet-500 transition hover:bg-violet-500/10"                            >
                                 <Pencil size={17} />
                             </button>
                         )}

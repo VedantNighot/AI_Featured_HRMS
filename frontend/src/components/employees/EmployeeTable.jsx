@@ -114,10 +114,13 @@ const EmployeeTable = ({ employees = [], canManage = false }) => {
                                             {canManage && (
                                                 <button
                                                     type="button"
-                                                    disabled
+                                                    onClick={() =>
+                                                        navigate(`/company/employees/${employee.id}`, {
+                                                            state: { openEdit: true },
+                                                        })
+                                                    }
                                                     title="Edit employee — Coming soon"
-                                                    className="rounded-lg p-2 text-gray-500 disabled:opacity-50"
-                                                >
+                                                    className="rounded-lg p-2 text-violet-500 transition hover:bg-violet-500/10"                                                >
                                                     <Pencil size={17} />
                                                 </button>
                                             )}
